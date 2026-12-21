@@ -1,0 +1,96 @@
+# Especificación del proyecto
+
+## 1. Contexto
+
+La planificación inversa de radioterapia (IMRT/VMAT) resuelve, para cada paciente, un problema de optimización multiobjetivo. El optimizador es automático, pero **su formulación no**: el planificador elige objetivos, pesos, prioridades y geometría de haces por ensayo y error. Esto cuesta horas y produce variabilidad entre planificadores y entre centros (estado del arte, `Estado_del_Arte_Equipo8.pdf`, secciones 1 y 2).
+
+El estado del arte identifica tres puntos donde puede entrar el aprendizaje automático:
+- (i) predecir la dosis alcanzable;
+- (ii) **decidir los parámetros del optimizador**;
+- (iii) sustituir o acelerar el optimizador.
+
+El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
+
+## 2. Hipótesis de trabajo (Hipótesis 2)
+
+> **Enunciado (redacción propuesta):** un agente de aprendizaje automático puede **decidir los parámetros del optimizador** (pesos, objetivos y ángulos de haz) **imitando o superando al planificador**, y producir planes que cumplan los criterios clínicos con menos iteraciones que el ajuste manual o por reglas.
+
+### Formulación como problema de dos niveles
+
+- **Nivel interno (fijo, no se aprende).** Dado un caso y unos parámetros θ, el optimizador calcula la fluencia
+
+  `x*(θ) = argmin_{x ≥ 0} Σ_k w_k · f_k(A·x)`, sujeta a las restricciones duras,
+
+  donde `A` es la matriz de influencia de dosis y `f_k` son las funciones objetivo de cada estructura.
+- **Nivel externo (lo que aprende el agente).** Elegir θ = (pesos `w`, umbrales, haces) para maximizar la puntuación clínica `S` del plan resultante, de una sola vez o de forma iterativa.
+- **Imitar** significa acercarse al plan de referencia en el espacio de dosis y DVH. **Superar** significa obtener una `S` mayor que la referencia, o la misma con menos reoptimizaciones.
+
+## 3. Objetivos
+
+**General.** Diseñar, implementar y evaluar, sobre datos públicos, un agente que ajuste los parámetros del optimizador de planificación inversa a partir de la anatomía del paciente y del estado del plan.
+
+**Específicos.**
+
+| ID | Objetivo |
+|---|---|
+| OE1 | Construir un entorno de planificación reproducible e independiente del dataset ([contratos C1–C6](03-contratos.md)). |
+| OE2 | Implementar las líneas base: plantilla del protocolo, controlador por reglas, búsqueda bayesiana y plan de referencia. |
+| OE3 | Entrenar un agente por imitación (con pesos de referencia o inferidos) y evaluarlo en el espacio de DVH. |
+| OE4 | Mejorar ese agente para superar la referencia, con aprendizaje por refuerzo o búsqueda según la decisión D1. |
+| OE5 | Evaluar con las métricas estándar y pruebas estadísticas, incluida la generalización a pacientes no vistos. |
+
+## 4. Alcance
+
+| Fase | Contenido |
+|---|---|
+| **Fase 1** | Ajuste de pesos y umbrales de los objetivos, con geometría de haces fija |
+| **Fase 2** | Selección de ángulos de haz entre candidatos, si el dataset elegido lo permite |
+| **Fuera de alcance** | Predicción de dosis 3D (vía i); generación directa de fluencias o posiciones del MLC (vía iii); secuenciación de láminas; uso clínico |
+
+## 5. Requisitos
+
+### Funcionales
+
+| ID | Requisito |
+|---|---|
+| RF-01 | Cargar un caso de cualquier dataset soportado y convertirlo al contrato `Case` (C1). |
+| RF-02 | Optimizar un plan a partir de un caso y unos parámetros θ (C4). |
+| RF-03 | Evaluar un plan: DVH, criterios clínicos cumplidos y puntuación `S` (C5). |
+| RF-04 | Exponer el ciclo «ajustar θ → reoptimizar → evaluar» como entorno tipo Gymnasium (C6). |
+| RF-05 | Ejecutar cualquier agente, sea línea base o aprendido, con la misma interfaz (C7). |
+| RF-06 | Registrar cada ejecución con configuración, commit, semilla y métricas por paciente (C8). |
+| RF-07 | Generar tablas y figuras comparativas a partir de los registros. |
+
+### No funcionales
+
+| ID | Requisito |
+|---|---|
+| RNF-01 | **Reproducibilidad:** con la misma configuración, semilla y commit se obtienen los mismos resultados, salvo el no determinismo documentado del solver. |
+| RNF-02 | **Rendimiento:** el tiempo por reoptimización debe permitir entrenar en el hardware del equipo. El objetivo concreto se fija tras la prueba de factibilidad (T-004). |
+| RNF-03 | **Portabilidad:** funciona en Windows y Linux con un entorno de Python declarado. |
+| RNF-04 | **Calidad:** tests de los contratos, lint sin errores y CI en verde antes de integrar. |
+| RNF-05 | **Licencias:** no se redistribuye ningún dato y se cumple la licencia de cada dataset. |
+
+## 6. Criterios de aceptación del proyecto
+
+> **Estado:** propuesta, pendiente de validación del equipo.
+
+El proyecto se considera exitoso si, en el conjunto de test y con varias semillas:
+
+- **CA-01:** el agente cumple un porcentaje de criterios clínicos **no inferior** al de la plantilla del protocolo, con una diferencia estadísticamente significativa a su favor en al menos una métrica clave.
+- **CA-02:** el agente llega a un plan aceptable con **menos reoptimizaciones** que el controlador por reglas.
+- **CA-03:** todos los resultados del informe se pueden regenerar desde el repositorio (RNF-01).
+
+Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se registrarán como ADR.
+
+## 7. Riesgos
+
+| ID | Riesgo | Impacto | Mitigación |
+|---|---|---|---|
+| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Submuestrear vóxeles y beamlets, usar *warm start* y limitar los pasos. Si no basta, búsqueda bayesiana en lugar de refuerzo |
+| R-02 | Descargas grandes (PortPy pesa unos 2 GB por paciente) | Medio | Empezar con subconjuntos y medir en la prueba de factibilidad |
+| R-03 | Los pesos no son identificables: muchos θ producen el mismo plan | Medio | Evaluar en el espacio de dosis y DVH, no por el error en los pesos |
+| R-04 | Los planes de fluencia no son entregables sin secuenciar el MLC | Medio | Declararlo como limitación y medir la complejidad de la fluencia |
+| R-05 | Licencias no comerciales o de acceso controlado | Medio | Solo uso académico y sin redistribución (ver [04-datos.md](04-datos.md)) |
+| R-06 | Fuentes inaccesibles desde nuestra red (TCIA no respondió en las pruebas del 2026-12-20) | Medio | Priorizar datasets alojados en Hugging Face, Zenodo o GitHub |
+| R-07 | Las etiquetas de imitación provienen de planificadores automáticos, no humanos | Bajo | Declararlo de forma explícita al reportar los resultados de imitación |

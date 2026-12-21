@@ -1,0 +1,150 @@
+# Contratos entre módulos
+
+> **Versión v0 (borrador), 2026-12-20.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
+
+Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Cuando exista el código (T-006), cada contrato tendrá sus tests en `tests/contracts/`.
+
+## Convenciones generales
+
+- **Unidades:** dosis en Gy, distancias en mm, ángulos en grados (convención IEC 61217) y volúmenes en cm³.
+- **Nombres de estructuras:** nomenclatura AAPM TG-263 (por ejemplo, `PTV_70`, `Parotid_L`, `SpinalCord`). Cada adaptador traduce los nombres originales a TG-263 y conserva el original.
+- **Identificadores de caso:** `<dataset>:<id_original>` (por ejemplo, `portpy:Lung_Patient_2`).
+- **Matrices dispersas:** formato CSR de SciPy.
+- **Inmutabilidad:** los objetos de contrato no se modifican después de crearlos; se crean copias.
+
+## C1 `Case`
+
+Todo lo necesario para optimizar y evaluar un paciente.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `case_id` | `str` | Identificador único `<dataset>:<id>` |
+| `site` | `str` | Sitio anatómico (`lung`, `prostate`, `head_neck`, …) |
+| `prescription` | `Prescription` | Dosis total (Gy), número de fracciones y PTV de referencia |
+| `structures` | `dict[str, Structure]` | Estructuras por nombre TG-263: índices de vóxeles de optimización, volumen y nombre original |
+| `influence_matrix` | `csr_matrix` (vóxeles × beamlets) | Dosis por unidad de intensidad de cada beamlet (la matriz `A`) |
+| `beams` | `list[Beam]` | Ángulos de gantry, mesa y colimador, y rango de beamlets de cada haz candidato |
+| `criteria` | `list[ClinicalCriterion]` | Criterios clínicos del protocolo (C2) |
+| `reference_plan` | `Plan \| None` | Plan de referencia, si el dataset lo trae (ECHO en PortPy, la solución en TROTS) |
+| `reference_parameters` | `PlanParameters \| None` | θ de referencia, si el dataset lo trae (los pesos de TROTS) |
+| `provenance` | `Provenance` | Dataset, versión, licencia y ruta de origen |
+
+**Invariantes**
+- `influence_matrix.shape[1]` es igual a la suma de los beamlets de `beams`.
+- Todo índice de vóxel de `structures` es menor que `influence_matrix.shape[0]`.
+- Toda estructura citada en `criteria` existe en `structures`.
+
+## C2 `ClinicalCriterion`
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `structure` | `str` | Nombre TG-263 |
+| `metric` | `str` | `Dmax`, `Dmean`, `D{x}%`, `V{y}Gy` o `D{x}cc` |
+| `threshold` | `float` | Valor límite (Gy, o % en las métricas de volumen) |
+| `direction` | `"<=" \| ">="` | Sentido del límite |
+| `kind` | `"hard" \| "soft"` | `hard`: debe cumplirse. `soft`: es deseable |
+| `priority` | `int` | 1 es la prioridad máxima |
+
+## C3 `PlanParameters` (θ)
+
+Lo que decide el agente.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `objectives` | `list[Objective]` | Objetivos del optimizador |
+| `beam_ids` | `list[int]` | Haces activos (fase 2). En la fase 1 es fijo |
+
+`Objective`:
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `structure` | `str` | Nombre TG-263 |
+| `function` | `str` | `quadratic_over`, `quadratic_under`, `max_dose`, `mean_dose`, `dvh` o `gEUD` |
+| `dose` | `float` | Dosis objetivo o umbral (Gy) |
+| `volume` | `float \| None` | Fracción de volumen (solo para `dvh`) |
+| `weight` | `float` (> 0) | Peso en la suma ponderada |
+| `priority` | `int \| None` | Prioridad, si el optimizador es lexicográfico |
+| `active` | `bool` | Si participa en la optimización |
+
+**Invariantes:** los pesos son estrictamente positivos. El agente los ajusta en escala logarítmica (`w ← w·e^Δ`), lo que preserva el signo.
+
+## C4 `Optimizer`
+
+`optimize(case: Case, params: PlanParameters, warm_start: Plan | None = None) -> Plan`
+
+`Plan`:
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `fluence` | `ndarray` (beamlets) | Intensidades `x ≥ 0` |
+| `dose` | `ndarray` (vóxeles) | Dosis `d = A·x` (Gy) |
+| `status` | `str` | Estado del solver (`optimal`, `inaccurate`, `infeasible`, …) |
+| `solve_time_s` | `float` | Tiempo de resolución en segundos |
+| `iterations` | `int` | Iteraciones del solver |
+
+**Garantías:** es determinista para la misma entrada y la misma versión del solver. No lanza una excepción cuando el problema es infactible: lo informa en `status`.
+
+## C5 `Evaluator`
+
+`evaluate(case: Case, plan: Plan) -> Evaluation`
+
+`Evaluation`:
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `dvh` | `dict[str, DVHCurve]` | DVH acumulado de cada estructura |
+| `metrics` | `dict[str, float]` | Métricas por estructura (`PTV_70.D95`, `Parotid_L.Dmean`, …) |
+| `criteria_met` | `dict[str, bool]` | Cumplimiento de cada criterio |
+| `hard_violations` | `int` | Número de criterios duros incumplidos |
+| `score` | `float` | Puntuación clínica `S`; su definición se fija en la spec del evaluador (T-005) |
+
+**Garantías:** es una función pura: la misma entrada produce siempre la misma salida.
+
+## C6 `PlanningEnv`
+
+Entorno con la API de [Gymnasium](https://gymnasium.farama.org/):
+
+- `reset(seed=None, options={"case_id": ...}) -> (observation, info)`
+- `step(action) -> (observation, reward, terminated, truncated, info)`
+
+| Elemento | Definición v0 |
+|---|---|
+| Observación | Rasgos anatómicos por estructura (volúmenes, solapes entre PTV y órganos de riesgo, distancias), métricas DVH y criterios del plan actual, θ actual y paso `t` |
+| Acción | Discreta: elegir un objetivo `k` y subir o bajar su peso (`×e^{±Δ}`) o su umbral, o bien `stop` |
+| Recompensa | `S(t+1) − S(t) − c`, donde `c` es el coste de cada reoptimización. Los criterios duros se tratan como restricciones |
+| Fin | `terminated` si se elige `stop` o se cumplen todos los criterios; `truncated` si se alcanza el máximo de pasos |
+| `info` | La `Evaluation` completa, el tiempo de resolución y el estado del solver |
+
+## C7 `Agent`
+
+- `act(observation) -> action`
+- `train(env, config) -> None`: opcional, porque las líneas base no se entrenan.
+- `save(path)` y `load(path)`: solo para agentes entrenados.
+
+## C8 `RunRecord`
+
+Un registro por ejecución, en `results/<experimento>/<run_id>/`:
+
+| Campo | Descripción |
+|---|---|
+| `run_id` | Identificador único |
+| `git_commit` | Commit exacto del código |
+| `config` | Configuración completa (YAML) |
+| `seed` | Semilla |
+| `dataset` | Dataset, versión y división usada |
+| `per_case` | Métricas, criterios cumplidos, número de reoptimizaciones y tiempo de cada caso |
+| `environment` | Versiones de Python y de las librerías clave |
+
+## Versionado
+
+- Se usa versionado semántico:
+  - **MAJOR:** el cambio rompe a quien usa el contrato.
+  - **MINOR:** se añade un campo opcional.
+  - **PATCH:** aclaraciones.
+- Todo cambio de contrato llega en un pull request que actualiza este archivo, sus tests y el historial.
+
+## Historial
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| v0 | 2026-12-20 | Borrador inicial (T-001) |
