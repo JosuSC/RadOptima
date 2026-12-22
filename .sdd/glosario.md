@@ -40,3 +40,19 @@
 | **No identificabilidad** | Parámetros distintos producen el mismo resultado, así que no se pueden recuperar de forma única |
 | **Fuga de datos** | Información del test que contamina el entrenamiento y hace sobrestimar el rendimiento |
 | **Warm start** | Arrancar el optimizador desde una solución previa para que converja antes |
+
+## Términos de arquitectura y herramientas
+
+| Término | Definición |
+|---|---|
+| **Arquitectura hexagonal** | Estilo en el que el núcleo de la aplicación depende de interfaces (puertos) y no de tecnologías concretas; estas se conectan mediante adaptadores |
+| **Puerto / adaptador** | Un puerto es una interfaz que el núcleo necesita (por ejemplo, `Optimizer`); un adaptador es una implementación concreta de ese puerto (por ejemplo, el solver de CVXPY) |
+| **Raíz de composición** | El único lugar (`entrypoints`) donde se crean los adaptadores y se conectan al núcleo |
+| **Modelo C4** | Forma de describir una arquitectura por niveles: contexto, contenedores, componentes y código |
+| **ADR** | *Architecture Decision Record*: registro breve de una decisión, sus alternativas y sus consecuencias |
+| **Función de aptitud** | Comprobación automática de que el sistema sigue cumpliendo una propiedad de la arquitectura |
+| **DVC** | *Data Version Control*: versiona datos y pipelines de datos mediante hashes, sin subir los datos a git |
+| **Hydra** | Librería para componer configuraciones YAML y lanzar barridos de experimentos |
+| **MLflow** | Plataforma para registrar ejecuciones de experimentos: parámetros, métricas y artefactos |
+| **Entorno vectorizado** | Varias copias de un entorno que avanzan en paralelo para reunir experiencia más rápido |
+| **Differential testing** | Validar una implementación comparando sus resultados con los de otra que se toma como referencia |

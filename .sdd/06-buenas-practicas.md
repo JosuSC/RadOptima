@@ -17,6 +17,7 @@ Somos científicos de la computación: hagamos lo que hagamos, lo hacemos con ri
   - bajo acoplamiento a través de los [contratos](03-contratos.md);
   - composición antes que herencia;
   - funciones puras cuando sea posible.
+- Respetar la [regla de dependencias entre capas](02-arquitectura.md#regla-de-dependencias); `import-linter` la verifica en la CI.
 - Ningún valor mágico en el código: todo parámetro experimental va en la configuración.
 - **No optimizar sin medir:** primero se perfila y después se optimiza lo que de verdad cuesta.
 - Errores explícitos: excepciones con un mensaje claro y nunca silenciadas.
@@ -76,7 +77,11 @@ Quien revisa comprueba que:
 ## Automatización (llega con T-006)
 
 - **pre-commit:** ruff, limpieza de notebooks y bloqueo de archivos grandes y de rutas de datos.
-- **CI con GitHub Actions:** lint y tests en cada pull request. Un PR con la CI en rojo no se integra.
+- **CI con GitHub Actions** en cada pull request:
+  - lint con ruff;
+  - `import-linter`, que verifica la regla de dependencias de la arquitectura;
+  - tests unitarios, de contrato y de equivalencia entre solvers ([ADR-006](09-decisiones.md#adr-006)).
+- Un PR con la CI en rojo no se integra.
 
 ## Uso de asistentes de IA
 

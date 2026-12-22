@@ -87,7 +87,7 @@ Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se 
 
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
-| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Submuestrear vóxeles y beamlets, usar *warm start* y limitar los pasos. Si no basta, búsqueda bayesiana en lugar de refuerzo |
+| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Solver rápido con *warm start* ([ADR-006](09-decisiones.md#adr-006)), casos submuestreados por el pipeline de datos, entornos en paralelo ([ADR-008](09-decisiones.md#adr-008)) y un límite de pasos. Si no basta, búsqueda bayesiana en lugar de refuerzo |
 | R-02 | Descargas grandes (PortPy pesa unos 2 GB por paciente) | Medio | Empezar con subconjuntos y medir en la prueba de factibilidad |
 | R-03 | Los pesos no son identificables: muchos θ producen el mismo plan | Medio | Evaluar en el espacio de dosis y DVH, no por el error en los pesos |
 | R-04 | Los planes de fluencia no son entregables sin secuenciar el MLC | Medio | Declararlo como limitación y medir la complejidad de la fluencia |
