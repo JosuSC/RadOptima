@@ -36,8 +36,8 @@ Así se itera rápido donde más se itera (modelos y agentes) y se gana reproduc
 ```mermaid
 flowchart LR
     team["Equipo 8"] -->|"lanza experimentos y lee resultados"| sys["RadOptima"]
-    sys -->|"descarga datasets"| src["Fuentes de datos<br/>Hugging Face · Zenodo · GitHub"]
-    team -->|"pull requests"| gh["GitHub<br/>repositorio + CI"]
+    sys -->|"descarga datasets"| src["Fuentes de datos: Hugging Face, Zenodo, GitHub"]
+    team -->|"pull requests"| gh["GitHub: repositorio y CI"]
     gh -->|"lint, import-linter y tests"| sys
 ```
 
@@ -45,14 +45,14 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    src["Fuentes de datos"] --> dvc
     subgraph local["Máquina del investigador"]
-        dvc["Pipeline de datos<br/>(DVC)"]
-        store[("Case Store<br/>data/ · HDF5")]
-        pkg["Paquete radoptima<br/>(CLI · notebooks)"]
-        mlf[("MLflow<br/>mlruns/")]
-        rep["Informe<br/>tablas y figuras"]
+        dvc["Pipeline de datos (DVC)"]
+        store[("Case Store en data/, HDF5")]
+        pkg["Paquete radoptima: CLI y notebooks"]
+        mlf[("MLflow en mlruns/")]
+        rep["Informe: tablas y figuras"]
     end
+    src["Fuentes de datos"] --> dvc
     dvc -->|"Case (C1)"| store
     store --> pkg
     pkg -->|"RunRecord (C8)"| mlf
@@ -72,11 +72,11 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph entry["entrypoints"]
-        cli["CLI (Typer)<br/>raíz de composición"]
+        cli["CLI con Typer, raíz de composición"]
         nb["notebooks"]
     end
     subgraph agents["agents"]
-        ag["B0–B2 · imitación · refuerzo"]
+        ag["B0-B2, imitación y refuerzo"]
     end
     subgraph app["application"]
         env["PlanningEnv"]
@@ -90,10 +90,10 @@ flowchart TB
         tr["tracking/"]
     end
     subgraph ports["ports"]
-        p["DatasetAdapter · CaseStore · Optimizer<br/>Evaluator · Agent · RunTracker"]
+        p["DatasetAdapter, CaseStore, Optimizer, Evaluator, Agent, RunTracker"]
     end
     subgraph domain["domain"]
-        d["contratos C1–C8 · DVH · métricas · puntuación S"]
+        d["contratos C1-C8, DVH, métricas y puntuación S"]
     end
     entry --> app
     entry --> agents
@@ -137,10 +137,10 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    f["fetch<br/>descarga + SHA-256"] --> c["canonicalize<br/>adaptador → Case"]
-    c --> d["downsample<br/>vóxeles y beamlets"]
-    c --> ft["features<br/>rasgos anatómicos"]
-    c --> sp["splits<br/>por paciente"]
+    f["fetch: descarga y SHA-256"] --> c["canonicalize: adaptador a Case"]
+    c --> d["downsample: vóxeles y beamlets"]
+    c --> ft["features: rasgos anatómicos"]
+    c --> sp["splits: por paciente"]
     d --> out1[("Case Store")]
     ft --> out2[("features.parquet")]
     sp --> out3[("splits.json")]
@@ -189,11 +189,11 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    L["Proceso principal<br/>agente que aprende"] <-->|"acciones / observaciones"| V["Entorno vectorizado"]
-    V --- W1["Worker 1<br/>caso + solver"]
-    V --- W2["Worker 2<br/>caso + solver"]
-    V --- Wn["Worker n<br/>caso + solver"]
-    CS[("Case Store<br/>mapeado en memoria")] -.-> W1
+    L["Proceso principal: agente que aprende"] <-->|"acciones y observaciones"| V["Entorno vectorizado"]
+    V --- W1["Worker 1: caso y solver"]
+    V --- W2["Worker 2: caso y solver"]
+    V --- Wn["Worker n: caso y solver"]
+    CS[("Case Store mapeado en memoria")] -.-> W1
     CS -.-> W2
     CS -.-> Wn
 ```
