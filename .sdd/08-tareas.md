@@ -19,7 +19,7 @@ Fuente única del backlog. Cada pull request cita su tarea (`T-xxx`) y actualiza
 | T-011 | Agente por imitación (PI-1) | pendiente | Sin asignar | T-009 | [Metodología](05-metodologia.md) |
 | T-012 | Agente que supera la referencia (PI-2), con refuerzo o búsqueda bayesiana según D1 | pendiente | Sin asignar | T-010, T-011 | [Metodología](05-metodologia.md) |
 | T-013 | Evaluación final, análisis estadístico y redacción | pendiente | Sin asignar | T-012 | [Protocolo](05-metodologia.md#protocolo) |
-| T-014 | Definir la arquitectura v1 (ADR-005 a ADR-008) | en revisión | Josué + Claude | — | [02-arquitectura.md](02-arquitectura.md) |
+| T-014 | Definir la arquitectura v1 (ADR-005 a ADR-008) | hecha | Josué + Claude | — | [02-arquitectura.md](02-arquitectura.md) |
 | T-015 | Solver rápido en PyTorch y tests de equivalencia con la referencia | pendiente | Sin asignar | T-004, T-008 | [ADR-006](09-decisiones.md#adr-006), [C4](03-contratos.md#c4-optimizer) |
 
 ## Cómo usar este archivo
