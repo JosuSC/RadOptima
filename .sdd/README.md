@@ -11,7 +11,7 @@ Esta carpeta es la **fuente de verdad** de qué construimos en RadOptima y cómo
 |---|---|---|
 | 0 | [Constitución](00-constitucion.md) | Principios no negociables del proyecto |
 | 1 | [Especificación](01-especificacion.md) | Problema, hipótesis, objetivos, alcance, requisitos y riesgos |
-| 2 | [Arquitectura](02-arquitectura.md) | Módulos, flujo de datos y estructura del repositorio |
+| 2 | [Arquitectura](02-arquitectura.md) | Estilo, vistas C4, pipeline de datos, stack y estructura del repositorio |
 | 3 | [Contratos](03-contratos.md) | Interfaces entre módulos, independientes del dataset |
 | 4 | [Datos](04-datos.md) | Catálogo de datasets, licencias y reglas de manejo |
 | 5 | [Metodología](05-metodologia.md) | Cómo desarrollamos y cómo experimentamos |

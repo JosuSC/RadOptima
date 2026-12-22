@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0 (borrador), 2026-12-20.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
+> **Versión v0.1 (borrador), 2026-12-22.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Cuando exista el código (T-006), cada contrato tendrá sus tests en `tests/contracts/`.
 
@@ -11,6 +11,22 @@ Un contrato define **qué** intercambian dos módulos, no **cómo** se implement
 - **Identificadores de caso:** `<dataset>:<id_original>` (por ejemplo, `portpy:Lung_Patient_2`).
 - **Matrices dispersas:** formato CSR de SciPy.
 - **Inmutabilidad:** los objetos de contrato no se modifican después de crearlos; se crean copias.
+
+## Puertos
+
+Los puertos son las interfaces (Protocols de Python) por las que el núcleo se comunica con el exterior ([ADR-005](09-decisiones.md#adr-005)). Toda implementación de un puerto debe pasar sus tests de contrato.
+
+| ID | Puerto | Operaciones | Implementaciones previstas |
+|---|---|---|---|
+| P1 | `DatasetAdapter` | `list_cases() -> list[str]`; `load(case_id) -> Case` | Una por dataset: PortPy, OpenKBP-Opt y TROTS |
+| P2 | `CaseStore` | `save(case, variant)`; `load(case_id, variant="full") -> Case`; `exists(case_id, variant) -> bool` | `Hdf5CaseStore`, mapeado en memoria |
+| P3 | `Optimizer` | Ver [C4](#c4-optimizer) | `CvxpyReferenceOptimizer` y `TorchProjectedGradientOptimizer` |
+| P4 | `Evaluator` | Ver [C5](#c5-evaluator) | El evaluador clínico, en `domain` |
+| P5 | `Agent` | Ver [C7](#c7-agent) | Líneas base B0–B2, imitación y refuerzo |
+| P6 | `RunTracker` | `start_run(config, tags)`; `log_metrics(metrics, step)`; `log_artifact(path)`; `end_run(status)` | `MlflowRunTracker` |
+
+- `variant` indica la resolución del caso: `"full"` o una de las variantes que produce la etapa DVC `downsample` (por ejemplo, `"ds_2x2"`).
+- `DatasetAdapter` solo se usa dentro del pipeline de datos, en la etapa `canonicalize`. El resto del sistema lee los casos del `CaseStore`.
 
 ## C1 `Case`
 
@@ -82,7 +98,16 @@ Lo que decide el agente.
 | `solve_time_s` | `float` | Tiempo de resolución en segundos |
 | `iterations` | `int` | Iteraciones del solver |
 
-**Garantías:** es determinista para la misma entrada y la misma versión del solver. No lanza una excepción cuando el problema es infactible: lo informa en `status`.
+**Garantías:** no lanza una excepción cuando el problema es infactible: lo informa en `status`.
+
+### Implementaciones y contrato de equivalencia
+
+| Implementación | Uso | Garantías |
+|---|---|---|
+| `CvxpyReferenceOptimizer` | Tests y verificación de los planes del informe final | Óptimo dentro de la tolerancia del solver; determinista |
+| `TorchProjectedGradientOptimizer` | Entrenamiento | Presupuesto fijo de iteraciones y *warm start*; determinista en CPU. En GPU se documenta su no determinismo (RNF-01) |
+
+**Contrato de equivalencia** ([ADR-006](09-decisiones.md#adr-006)): en los casos sintéticos y de muestra de los tests, la implementación rápida debe cumplir `|S − S_ref| ≤ ε`, y cada punto de su DVH puede diferir como mucho δ Gy del de la referencia. Los valores de ε y δ se fijan en T-015.
 
 ## C5 `Evaluator`
 
@@ -123,17 +148,17 @@ Entorno con la API de [Gymnasium](https://gymnasium.farama.org/):
 
 ## C8 `RunRecord`
 
-Un registro por ejecución, en `results/<experimento>/<run_id>/`:
+Un registro por ejecución. Se materializa como una ejecución de MLflow guardada en `mlruns/` ([ADR-007](09-decisiones.md#adr-007)):
 
-| Campo | Descripción |
-|---|---|
-| `run_id` | Identificador único |
-| `git_commit` | Commit exacto del código |
-| `config` | Configuración completa (YAML) |
-| `seed` | Semilla |
-| `dataset` | Dataset, versión y división usada |
-| `per_case` | Métricas, criterios cumplidos, número de reoptimizaciones y tiempo de cada caso |
-| `environment` | Versiones de Python y de las librerías clave |
+| Campo | Descripción | En MLflow |
+|---|---|---|
+| `run_id` | Identificador único | ID de la ejecución |
+| `git_commit` | Commit exacto del código | Etiqueta `git_commit` |
+| `config` | Configuración completa de Hydra | Parámetros, más `config.yaml` como artefacto |
+| `seed` | Semilla | Parámetro |
+| `dataset` | Dataset, versión y división usada | Parámetros |
+| `per_case` | Métricas, criterios cumplidos, número de reoptimizaciones y tiempo de cada caso | Tabla `per_case.parquet` como artefacto; los agregados, como métricas |
+| `environment` | Versiones de Python y de las librerías clave | Artefacto `environment.txt` |
 
 ## Versionado
 
@@ -148,3 +173,4 @@ Un registro por ejecución, en `results/<experimento>/<run_id>/`:
 | Versión | Fecha | Cambio |
 |---|---|---|
 | v0 | 2026-12-20 | Borrador inicial (T-001) |
+| v0.1 | 2026-12-22 | Puertos P1–P6, implementaciones de C4 con su contrato de equivalencia, y C8 en MLflow (T-014) |
