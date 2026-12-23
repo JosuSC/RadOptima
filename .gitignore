@@ -1,0 +1,48 @@
+# Datos de pacientes y derivados: nunca van a git (P5, .sdd/04-datos.md)
+/data/
+/results/
+*.h5
+*.hdf5
+*.mat
+*.dcm
+*.nii
+*.nii.gz
+*.nrrd
+*.npy
+*.npz
+*.parquet
+
+# Experimentos
+/mlruns/
+/mlartifacts/
+/outputs/
+/multirun/
+mlflow.db
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
