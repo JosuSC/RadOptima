@@ -8,7 +8,7 @@ Fuente única del backlog. Cada pull request cita su tarea (`T-xxx`) y actualiza
 |---|---|---|---|---|---|
 | T-001 | Crear la carpeta `.sdd/`, la plantilla de PR y el flujo de ramas | hecha | Josué + Claude | — | [ADR-001](09-decisiones.md#adr-001), [ADR-002](09-decisiones.md#adr-002) |
 | T-002 | Tomar las decisiones D1–D6 (falta D4, que depende de T-004) | en curso | Josué + Claude | — | [Decisiones pendientes](09-decisiones.md#decisiones-pendientes) |
-| T-003 | Reescribir el «Objetivo preliminar» (Sección 9) del estado del arte para la vía (ii) | pendiente | Sin asignar | T-002 | `Estado_del_Arte_Equipo8.pdf` |
+| T-003 | Reescribir el «Objetivo preliminar» (Sección 9) del estado del arte para la vía (ii) | en revisión | Josué + Claude | T-002 | [Propuesta de texto](../docs/estado-del-arte-seccion-9.md) |
 | T-004 | Prueba de factibilidad: 2–3 pacientes de PortPy y el paquete de Hígado de TROTS; medir el tiempo por optimización y el tamaño real | pendiente | Sin asignar | — | [Riesgos R-01 y R-02](01-especificacion.md#7-riesgos) |
 | T-005 | Protocolo de evaluación: criterios clínicos por sitio y definición de la puntuación `S` | pendiente | Sin asignar | T-002 | [C2](03-contratos.md#c2-clinicalcriterion), [C5](03-contratos.md#c5-evaluator) |
 | T-006 | Esqueleto del repositorio según la arquitectura v1: paquete hexagonal (`src/radoptima/`), Hydra, MLflow, DVC, `.gitignore`, entorno de Python, pre-commit y CI con `import-linter` | pendiente | Sin asignar | T-002 (D6) | [Estructura del repositorio](02-arquitectura.md#12-estructura-del-repositorio), [ADR-005](09-decisiones.md#adr-005) |
