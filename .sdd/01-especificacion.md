@@ -13,7 +13,7 @@ El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
 
 ## 2. Hipótesis de trabajo (Hipótesis 2)
 
-> **Enunciado (redacción propuesta):** un agente de aprendizaje automático puede **decidir los parámetros del optimizador** (pesos, objetivos y ángulos de haz) **imitando o superando al planificador**, y producir planes que cumplan los criterios clínicos con menos iteraciones que el ajuste manual o por reglas.
+> **Enunciado (redacción propuesta):** un agente de aprendizaje automático puede **decidir los parámetros del optimizador** (pesos y umbrales de los objetivos) **imitando o superando al planificador**, y producir planes que cumplan los criterios clínicos con menos iteraciones que el ajuste manual o por reglas.
 
 ### Formulación como problema de dos niveles
 
@@ -35,8 +35,8 @@ El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
 |---|---|
 | OE1 | Construir un entorno de planificación reproducible e independiente del dataset ([contratos C1–C6](03-contratos.md)). |
 | OE2 | Implementar las líneas base: plantilla del protocolo, controlador por reglas, búsqueda bayesiana y plan de referencia. |
-| OE3 | Entrenar un agente por imitación (con pesos de referencia o inferidos) y evaluarlo en el espacio de DVH. |
-| OE4 | Mejorar ese agente para superar la referencia, con aprendizaje por refuerzo o búsqueda según la decisión D1. |
+| OE3 | Entrenar un modelo que prediga θ a partir de la anatomía, con los θ que encuentra la búsqueda bayesiana, y evaluarlo en el espacio de DVH ([ADR-009](09-decisiones.md#adr-009)). |
+| OE4 | Refinar esa predicción con pocas reoptimizaciones para igualar o superar la referencia. |
 | OE5 | Evaluar con las métricas estándar y pruebas estadísticas, incluida la generalización a pacientes no vistos. |
 
 ## 4. Alcance
@@ -44,7 +44,7 @@ El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
 | Fase | Contenido |
 |---|---|
 | **Fase 1** | Ajuste de pesos y umbrales de los objetivos, con geometría de haces fija |
-| **Fase 2** | Selección de ángulos de haz entre candidatos, si el dataset elegido lo permite |
+| **Aplazado** | Selección de ángulos de haz: queda como trabajo futuro ([ADR-011](09-decisiones.md#adr-011)) |
 | **Fuera de alcance** | Predicción de dosis 3D (vía i); generación directa de fluencias o posiciones del MLC (vía iii); secuenciación de láminas; uso clínico |
 
 ## 5. Requisitos
@@ -87,10 +87,11 @@ Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se 
 
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
-| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Solver rápido con *warm start* ([ADR-006](09-decisiones.md#adr-006)), casos submuestreados por el pipeline de datos, entornos en paralelo ([ADR-008](09-decisiones.md#adr-008)) y un límite de pasos. Si no basta, búsqueda bayesiana en lugar de refuerzo |
-| R-02 | Descargas grandes (PortPy pesa unos 2 GB por paciente) | Medio | Empezar con subconjuntos y medir en la prueba de factibilidad |
+| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Solver rápido con *warm start* ([ADR-006](09-decisiones.md#adr-006)), casos submuestreados por el pipeline de datos, entornos en paralelo ([ADR-008](09-decisiones.md#adr-008)) y un límite de reoptimizaciones por paciente en la búsqueda |
+| R-02 | Descargas grandes (entre 1,4 y 3,5 GB por paciente en los cuatro de PortPy que comprobamos) | Medio | Empezar con subconjuntos y medir en la prueba de factibilidad |
 | R-03 | Los pesos no son identificables: muchos θ producen el mismo plan | Medio | Evaluar en el espacio de dosis y DVH, no por el error en los pesos |
 | R-04 | Los planes de fluencia no son entregables sin secuenciar el MLC | Medio | Declararlo como limitación y medir la complejidad de la fluencia |
 | R-05 | Licencias no comerciales o de acceso controlado | Medio | Solo uso académico y sin redistribución (ver [04-datos.md](04-datos.md)) |
 | R-06 | Fuentes inaccesibles desde nuestra red (TCIA no respondió en las pruebas del 2026-12-20) | Medio | Priorizar datasets alojados en Hugging Face, Zenodo o GitHub |
-| R-07 | Las etiquetas de imitación provienen de planificadores automáticos, no humanos | Bajo | Declararlo de forma explícita al reportar los resultados de imitación |
+| R-07 | Las etiquetas de imitación provienen de una búsqueda automática, no de planificadores humanos | Bajo | Declararlo de forma explícita al reportar los resultados |
+| R-08 | Plazo de menos de un mes con varias herramientas nuevas para el equipo | Alto | Fases entregables por sí solas, un solo dataset y sin ángulos ([ADR-011](09-decisiones.md#adr-011)) |

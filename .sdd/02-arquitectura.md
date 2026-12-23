@@ -22,7 +22,7 @@ La arquitectura existe para resolver bien un bucle que se repite miles de veces:
 - Plazo de un curso y un equipo de cuatro estudiantes.
 - Solo herramientas gratuitas y de código abierto.
 - Los datos no pueden ir a git ni redistribuirse (licencias).
-- Cómputo y ancho de banda limitados (decisión pendiente [D5](09-decisiones.md#d5)).
+- Cómputo y ancho de banda limitados ([ADR-011](09-decisiones.md#adr-011)).
 
 ## 2. Estilo: híbrido
 
@@ -76,7 +76,7 @@ flowchart TB
         nb["notebooks"]
     end
     subgraph agents["agents"]
-        ag["B0-B2, imitación y refuerzo"]
+        ag["B0-B2 y modelo que predice θ"]
     end
     subgraph app["application"]
         env["PlanningEnv"]
@@ -126,11 +126,11 @@ flowchart TB
 | `domain` | Tipos de C1–C8, cálculo de DVH, métricas, puntuación `S` y el evaluador clínico | C1–C3, C5, C8 |
 | `ports` | Protocols de Python (interfaces) | [P1–P6](03-contratos.md#puertos) |
 | `application` | `PlanningEnv`, `ExperimentRunner` y `BaselineSuite` | C6 |
-| `adapters/datasets` | Un adaptador por dataset (PortPy, OpenKBP-Opt, TROTS) | P1 |
+| `adapters/datasets` | Un adaptador por dataset; de momento, PortPy | P1 |
 | `adapters/storage` | `Hdf5CaseStore` | P2 |
 | `adapters/solvers` | `CvxpyReferenceOptimizer` y `TorchProjectedGradientOptimizer` | P3 (C4) |
 | `adapters/tracking` | `MlflowRunTracker` | P6 |
-| `agents` | Líneas base B0–B2, imitación y refuerzo | P5 (C7) |
+| `agents` | Líneas base B0–B2 y el modelo que predice θ | P5 (C7) |
 | `entrypoints` | CLI y raíz de composición | — |
 
 ## 6. Vista del pipeline de datos
@@ -206,7 +206,7 @@ flowchart LR
 
 | Entorno | Qué corre | Notas |
 |---|---|---|
-| Portátil de cada investigador (Windows o Linux) | Todo: pipeline DVC, experimentos e interfaz de MLflow | Entorno de Python fijado; el gestor sigue pendiente en [D6](09-decisiones.md#d6) |
+| Portátil de cada investigador (Windows o Linux) | Todo: pipeline DVC, experimentos e interfaz de MLflow | Entorno de Python fijado con uv ([ADR-012](09-decisiones.md#adr-012)) |
 | Notebook en la nube (opcional) | Entrenamientos largos con GPU | Se clona el repo, se instala el paquete y se descargan los datos en la propia sesión; el notebook solo llama a la CLI |
 | GitHub Actions | Lint, `import-linter` y tests unitarios, de contrato y de equivalencia | Nunca usa datos reales, solo casos sintéticos |
 
@@ -252,15 +252,17 @@ RadOptima/
 │   ├── ports/                 Protocols P1–P6
 │   ├── application/           PlanningEnv, ExperimentRunner, BaselineSuite
 │   ├── adapters/
-│   │   ├── datasets/          portpy/, openkbp_opt/, trots/
+│   │   ├── datasets/          portpy/
 │   │   ├── solvers/           cvxpy_reference.py, torch_projected_gradient.py
 │   │   ├── storage/           hdf5_case_store.py
 │   │   └── tracking/          mlflow_tracker.py
-│   ├── agents/                baselines/, imitation/, rl/
+│   ├── agents/                baselines/, imitation/
 │   └── entrypoints/           cli.py (raíz de composición)
 ├── configs/                   configuración de Hydra por grupos
 ├── tests/                     unit/, contracts/, integration/
 ├── notebooks/                 solo exploración
+├── scripts/                   pruebas puntuales, fuera del paquete
+├── pyproject.toml, uv.lock    dependencias y versiones exactas
 ├── dvc.yaml                   etapas del pipeline de datos
 ├── params.yaml                parámetros de las etapas
 ├── dvc.lock                   hashes de las salidas
@@ -284,7 +286,6 @@ RadOptima/
 | Experimentos | MLflow local | Decidido (ADR-007) |
 | Paralelismo | Entornos vectorizados en multiproceso | Decidido (ADR-008) |
 | Calidad | pytest, ruff, import-linter, pre-commit y GitHub Actions | Decidido |
-| Aprendizaje por refuerzo | Stable-Baselines3 | Propuesto |
 | Búsqueda bayesiana | Optuna | Propuesto |
 | CLI | Typer | Propuesto |
-| Gestor de entornos | uv, conda o venv + pip | Pendiente ([D6](09-decisiones.md#d6)) |
+| Gestor de entornos | uv | Decidido (ADR-012) |

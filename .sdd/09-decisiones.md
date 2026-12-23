@@ -115,6 +115,59 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** se escala solo dentro de una máquina. Si algún día hace falta más, el puerto `Optimizer` permite pasar a un servicio o a Ray sin tocar a los agentes.
 - **Fecha:** 2026-12-21. **Estado:** aceptada.
 
+### ADR-009
+
+**Paradigma: buscar y aprender (resuelve D1)**
+
+- **Contexto:** quedan menos de cuatro semanas. No hay pesos humanos públicos, y PortPy trae el plan de referencia pero no los pesos con los que se obtuvo.
+- **Decisión:** dos pasos.
+  1. **Buscar:** una búsqueda bayesiana encuentra, para cada paciente de entrenamiento, los pesos θ* que maximizan la puntuación `S`.
+  2. **Aprender:** un modelo aprende a predecir θ* a partir de la anatomía. Con un paciente nuevo propone θ de una vez y, si hace falta, lo refina con pocas reoptimizaciones.
+- **Alternativas:**
+  - Refuerzo (DQN o PPO): lo más parecido a Shen 2020, pero exige miles de reoptimizaciones y mucho ajuste de la recompensa.
+  - Solo búsqueda bayesiana: no aprende de un paciente a otro.
+  - Agente con LLM: no hay que entrenarlo, pero suele depender de una API comercial y es difícil de reproducir.
+- **Consecuencias:**
+  - La búsqueda es a la vez línea base (B2) y maestra del modelo. Solo genera etiquetas con pacientes de entrenamiento (P7).
+  - «Imitar» pasa a significar imitar a la búsqueda, no a un planificador humano, y así se declara al informar.
+  - La acción de `PlanningEnv` (C6) está pensada para refuerzo. En T-009 se revisa para aceptar un θ completo.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-010
+
+**Dataset: PortPy como único dataset (resuelve D2)**
+
+- **Contexto:** con este plazo no da tiempo a mantener dos adaptadores.
+- **Decisión:** PortPy. TROTS se mide en T-004, pero no se integra.
+- **Alternativas:** TROTS trae pesos por paciente, pero unos 105 pacientes repartidos en 6 protocolos; OpenKBP-Opt tiene referencias sintéticas; esperar a T-004 retrasaría el adaptador.
+- **Consecuencias:**
+  - Se trabaja con unas decenas de pacientes, porque los 329 no caben en los equipos disponibles.
+  - La licencia CC BY-NC 4.0 limita el uso al ámbito académico y prohíbe redistribuir los datos.
+  - Los puertos se mantienen: otro dataset sigue costando solo un adaptador (QA-3).
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-011
+
+**Plazo y alcance: solo pesos y umbrales, con la arquitectura completa (resuelve D3 y D5)**
+
+- **Contexto:** la entrega es en menos de un mes. El equipo de referencia tiene una GPU de 6 GB, 32 GB de RAM, 8 núcleos y 134 GB libres en disco.
+- **Decisión:**
+  - El agente decide pesos y umbrales. Los ángulos de haz quedan fuera: usamos los que eligió el planificador.
+  - La arquitectura v1 se mantiene completa, con DVC incluido.
+- **Alternativas:** incluir los ángulos multiplica por más de cinco la descarga de cada paciente; aligerar la arquitectura (aplazar DVC) ahorraba aprendizaje a costa de reproducibilidad.
+- **Consecuencias:** cada fase deja algo que se puede entregar. Aprender DVC en pocas semanas es un riesgo asumido (R-08). Falta la fecha exacta de entrega.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-012
+
+**uv como gestor de entornos (resuelve D6)**
+
+- **Contexto:** los resultados deben repetirse en cuatro equipos y en la CI.
+- **Decisión:** uv, con las dependencias en `pyproject.toml` y las versiones exactas en `uv.lock`.
+- **Alternativas:** venv + pip no requiere instalar nada, pero fijar versiones es manual; conda es más pesado, y las librerías que usamos ya se distribuyen compiladas en PyPI.
+- **Consecuencias:** cada miembro instala uv una vez y ejecuta `uv sync`. Stable-Baselines3 deja de hacer falta (ADR-009). Optuna y Typer se confirman al implementarlos.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
 ### ADR-013
 
 **Los criterios dosis-volumen se evalúan, no se optimizan**
@@ -129,38 +182,19 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 
 ## Decisiones pendientes
 
-Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002).
+Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002). El 2026-12-23 Josué cerró todas menos D4; el equipo las revisa en el pull request.
 
 ### D1
 
-**Paradigma de aprendizaje**
-
-| Opción | A favor | En contra |
-|---|---|---|
-| Imitar (supervisado) | Barato y estable | No hay pesos humanos públicos: las etiquetas salen de TROTS o de la optimización inversa, y los pesos no son identificables |
-| Superar (refuerzo o búsqueda) | No necesita etiquetas; replica a Shen 2020 | Cada paso es una reoptimización, así que miles de episodios resultan caros |
-| Híbrido | Cubre «imitar o superar», y la imitación acelera el refuerzo | Más trabajo |
-| Agente con LLM | No hay que reentrenar | Depende de una API comercial. En la tarea de OpenGray, un modelo local de 8B acertó entre el 32 y el 44 % frente al 92 % del modelo comercial |
-
-**Recomendación:** el híbrido. Refuerzo solo si T-004 muestra que el bucle es rápido; si no, búsqueda bayesiana.
+**Paradigma de aprendizaje:** resuelta en [ADR-009](#adr-009).
 
 ### D2
 
-**Entorno principal (dataset)**
-
-| Opción | A favor | En contra |
-|---|---|---|
-| PortPy | Cubre pesos y ángulos, con una decisión humana real y un plan de referencia clínico; 329 pacientes | Descarga pesada; optimización lenta si no se submuestrea |
-| OpenKBP-Opt + OpenGray | Menos ingeniería; comparable con un benchmark de 2026 | Sin ángulos; solo cabeza y cuello; referencias sintéticas |
-| TROTS | Pesos y prioridades explícitos; CC BY 4.0 | ≈ 105 pacientes repartidos en 6 protocolos; MATLAB/HDF5; sin ángulos |
-
-**Recomendación:** PortPy como dataset principal y TROTS como segundo dominio, con OpenKBP-Opt + OpenGray como plan B. Ver [04-datos.md](04-datos.md).
+**Entorno principal (dataset):** resuelta en [ADR-010](#adr-010).
 
 ### D3
 
-**Alcance de las acciones**
-
-**Recomendación:** la fase 1 con pesos y umbrales y la fase 2 con ángulos. Los ángulos multiplican la descarga (72 haces en PortPy) y el espacio de acciones.
+**Alcance de las acciones:** resuelta en [ADR-011](#adr-011).
 
 ### D4
 
@@ -174,14 +208,8 @@ Opciones en PortPy:
 
 ### D5
 
-**Recursos y plazo**
-
-Datos necesarios: GPU disponible, disco libre, ancho de banda y fecha de entrega. De ellos dependen cuántos pacientes se descargan y si el refuerzo es viable.
+**Recursos y plazo:** resuelta en [ADR-011](#adr-011), salvo la fecha exacta de entrega.
 
 ### D6
 
-**Stack y gestor de entornos**
-
-Los ADR-005 a ADR-008 la resuelven en parte (el stack completo está en [02-arquitectura.md](02-arquitectura.md#13-stack)). Falta:
-- decidir el gestor de entornos: uv, conda o venv + pip;
-- confirmar, al implementarlos, Stable-Baselines3 (refuerzo), Optuna (búsqueda bayesiana) y Typer (CLI).
+**Stack y gestor de entornos:** resuelta en [ADR-012](#adr-012).

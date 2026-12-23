@@ -18,11 +18,11 @@ Los puertos son las interfaces (Protocols de Python) por las que el núcleo se c
 
 | ID | Puerto | Operaciones | Implementaciones previstas |
 |---|---|---|---|
-| P1 | `DatasetAdapter` | `list_cases() -> list[str]`; `load(case_id) -> Case` | Una por dataset: PortPy, OpenKBP-Opt y TROTS |
+| P1 | `DatasetAdapter` | `list_cases() -> list[str]`; `load(case_id) -> Case` | Una por dataset; de momento, PortPy |
 | P2 | `CaseStore` | `save(case, variant)`; `load(case_id, variant="full") -> Case`; `exists(case_id, variant) -> bool` | `Hdf5CaseStore`, mapeado en memoria |
 | P3 | `Optimizer` | Ver [C4](#c4-optimizer) | `CvxpyReferenceOptimizer` y `TorchProjectedGradientOptimizer` |
 | P4 | `Evaluator` | Ver [C5](#c5-evaluator) | El evaluador clínico, en `domain` |
-| P5 | `Agent` | Ver [C7](#c7-agent) | Líneas base B0–B2, imitación y refuerzo |
+| P5 | `Agent` | Ver [C7](#c7-agent) | Líneas base B0–B2 y el modelo que predice θ |
 | P6 | `RunTracker` | `start_run(config, tags)`; `log_metrics(metrics, step)`; `log_artifact(path)`; `end_run(status)` | `MlflowRunTracker` |
 
 - `variant` indica la resolución del caso: `"full"` o una de las variantes que produce la etapa DVC `downsample` (por ejemplo, `"ds_2x2"`).
