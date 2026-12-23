@@ -1,0 +1,34 @@
+# Se activa una vez por equipo con: uv run pre-commit install
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        exclude: \.md$
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.8.1
+    hooks:
+      - id: nbstripout
+  - repo: local
+    hooks:
+      - id: no-patient-data
+        name: sin datos de pacientes ni resultados
+        language: fail
+        entry: Los datos y resultados no van a git (P5 de la constitución)
+        files: ^(data|results|mlruns)/|\.(h5|hdf5|mat|dcm|nii|nii\.gz|nrrd|npy|npz|parquet)$
+      - id: ruff-check
+        name: ruff (lint)
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, jupyter]
+      - id: ruff-format
+        name: ruff (formato)
+        entry: uv run ruff format
+        language: system
+        types_or: [python, jupyter]

@@ -1,0 +1,13 @@
+# Configuración raíz. Se cambia por línea de comandos: radoptima config seed=1 solver.name=SCS
+defaults:
+  - dataset: portpy
+  - solver: cvxpy_reference
+  - agent: template
+  - env: default
+  - experiment: default
+  - _self_
+
+seed: 0
+paths:
+  data: data
+  runs: mlruns
