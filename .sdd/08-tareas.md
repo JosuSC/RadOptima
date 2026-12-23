@@ -21,6 +21,8 @@ Fuente única del backlog. Cada pull request cita su tarea (`T-xxx`) y actualiza
 | T-013 | Evaluación final, análisis estadístico y redacción | pendiente | Sin asignar | T-012 | [Protocolo](05-metodologia.md#protocolo) |
 | T-014 | Definir la arquitectura v1 (ADR-005 a ADR-008) | hecha | Josué + Claude | — | [02-arquitectura.md](02-arquitectura.md) |
 | T-015 | Solver rápido en PyTorch y tests de equivalencia con la referencia | pendiente | Sin asignar | T-004, T-008 | [ADR-006](09-decisiones.md#adr-006), [C4](03-contratos.md#c4-optimizer) |
+| T-016 | Proteger los datos con `.gitignore` | hecha | Josué + Claude | — | [P5](00-constitucion.md), [Reglas de datos](04-datos.md#reglas-de-manejo-de-datos) |
+| T-017 | Corregir C3 y C4: los objetivos dosis-volumen no son convexos | hecha | Josué + Claude | — | [ADR-013](09-decisiones.md#adr-013), [C3](03-contratos.md#c3-planparameters-θ) |
 
 ## Cómo usar este archivo
 

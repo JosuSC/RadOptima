@@ -115,6 +115,18 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** se escala solo dentro de una máquina. Si algún día hace falta más, el puerto `Optimizer` permite pasar a un servicio o a Ray sin tocar a los agentes.
 - **Fecha:** 2026-12-21. **Estado:** aceptada.
 
+### ADR-013
+
+**Los criterios dosis-volumen se evalúan, no se optimizan**
+
+- **Contexto:** el contrato C3 admitía objetivos `dvh`, y C4 prometía el óptimo exacto con CVXPY. Las restricciones dosis-volumen no son convexas, así que esa garantía era falsa.
+- **Decisión:** el optimizador solo recibe funciones convexas. Los criterios dosis-volumen se usan para puntuar el plan (C5), y el agente los persigue de forma indirecta, a través de los pesos.
+- **Alternativas:**
+  - Aproximación convexa (CVaR): da control directo, pero es más estricta que el criterio real. PortPy ya la implementa, así que queda como primera ampliación si hace falta.
+  - Admitirlos solo en el solver rápido: se perdería la referencia exacta que lo valida.
+- **Consecuencias:** el solver de referencia vuelve a ser un juez fiable. Coincide con las plantillas de PortPy, que optimizan términos cuadráticos y comprueban los criterios dosis-volumen después.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
 Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002).

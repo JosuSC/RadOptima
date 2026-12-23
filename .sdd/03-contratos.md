@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.1 (borrador), 2026-12-22.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
+> **Versión v0.2 (borrador), 2026-12-23.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Cuando exista el código (T-006), cada contrato tendrá sus tests en `tests/contracts/`.
 
@@ -74,15 +74,16 @@ Lo que decide el agente.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `structure` | `str` | Nombre TG-263 |
-| `function` | `str` | `quadratic_over`, `quadratic_under`, `max_dose`, `mean_dose`, `dvh` o `gEUD` |
-| `dose` | `float` | Dosis objetivo o umbral (Gy) |
-| `volume` | `float \| None` | Fracción de volumen (solo para `dvh`) |
+| `structure` | `str \| None` | Nombre TG-263; `None` en `smoothness`, que actúa sobre la fluencia |
+| `function` | `str` | `quadratic_over`, `quadratic_under`, `quadratic`, `max_dose`, `mean_dose` o `smoothness` |
+| `dose` | `float \| None` | Dosis objetivo o umbral (Gy); `None` en `quadratic` y `smoothness` |
 | `weight` | `float` (> 0) | Peso en la suma ponderada |
 | `priority` | `int \| None` | Prioridad, si el optimizador es lexicográfico |
 | `active` | `bool` | Si participa en la optimización |
 
-**Invariantes:** los pesos son estrictamente positivos. El agente los ajusta en escala logarítmica (`w ← w·e^Δ`), lo que preserva el signo.
+**Invariantes**
+- Los pesos son estrictamente positivos. El agente los ajusta en escala logarítmica (`w ← w·e^Δ`), lo que preserva el signo.
+- **Todas las funciones son convexas.** Los criterios dosis-volumen (`D{x}%`, `V{y}Gy`, `D{x}cc`) no lo son: viven en C2, sirven para evaluar el plan (C5) y no se optimizan ([ADR-013](09-decisiones.md#adr-013)).
 
 ## C4 `Optimizer`
 
@@ -104,7 +105,7 @@ Lo que decide el agente.
 
 | Implementación | Uso | Garantías |
 |---|---|---|
-| `CvxpyReferenceOptimizer` | Tests y verificación de los planes del informe final | Óptimo dentro de la tolerancia del solver; determinista |
+| `CvxpyReferenceOptimizer` | Tests y verificación de los planes del informe final | Óptimo global dentro de la tolerancia del solver, porque todos los objetivos de C3 son convexos; determinista |
 | `TorchProjectedGradientOptimizer` | Entrenamiento | Presupuesto fijo de iteraciones y *warm start*; determinista en CPU. En GPU se documenta su no determinismo (RNF-01) |
 
 **Contrato de equivalencia** ([ADR-006](09-decisiones.md#adr-006)): en los casos sintéticos y de muestra de los tests, la implementación rápida debe cumplir `|S − S_ref| ≤ ε`, y cada punto de su DVH puede diferir como mucho δ Gy del de la referencia. Los valores de ε y δ se fijan en T-015.
@@ -174,3 +175,4 @@ Un registro por ejecución. Se materializa como una ejecución de MLflow guardad
 |---|---|---|
 | v0 | 2026-12-20 | Borrador inicial (T-001) |
 | v0.1 | 2026-12-22 | Puertos P1–P6, implementaciones de C4 con su contrato de equivalencia, y C8 en MLflow (T-014) |
+| v0.2 | 2026-12-23 | C3 solo admite funciones convexas: se retiran `dvh`, `gEUD` y `volume`, y se añaden `quadratic` y `smoothness` (T-017) |
