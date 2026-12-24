@@ -55,6 +55,8 @@ La búsqueda de pesos, la definición de `S` (T-005) y el solver definitivo (T-0
 | `scripts/t004_feasibility.py` | Mide un paciente con varios solvers y resoluciones |
 | `scripts/t004_gpu.py` | Resuelve lotes de candidatos en la GPU |
 | `scripts/t004_score.py` | Mide cuánto cambia la calidad del plan al cambiar los pesos |
+| `scripts/t004_run.py` | Encadena todo para varios pacientes; lo usa el cuaderno de Colab |
+| [`notebooks/2026-12-24_josue_t004-nube.ipynb`](../../notebooks/2026-12-24_josue_t004-nube.ipynb) | Lo mismo en la nube, sin descargar los datos al equipo |
 
 ## 7. Resultados
 
@@ -111,11 +113,12 @@ Al triplicar los pesos de recto, vejiga, esófago y corazón, ahorra un 58 % en 
 |---|---|---|---|
 | Criterios incumplidos (plantilla) | 0 de 15 | 5 de 11 | 6 de 11 (el mejor, 4) |
 | Media de los órganos, % del límite: plantilla → mejor | 45,9 → 44,6 | 69,5 → 68,9 | 90,2 → 83,8 |
-| Órgano que más cambia | Médula: del 56 % al 94 % | Fémur izquierdo: del 49 % al 65 % | Vejiga (D50): del 68 % al 117 % |
+| Puntuación `S` ([SPEC-003](003-puntuacion.md)): plantilla → mejor | 45,9 → 48,0 | 20,0 → 21,1 | 0,0 → 7,6 |
+| Órgano que más cambia | Médula: del 56 % al 94 % | Fémur izquierdo: del 49 % al 65 % | Vejiga (D50): del 69 % al 115 % |
 | Tarjeta clínica de PortPy: plantilla → mejor (peor) | 87,3 → 87,5 (81,8) | No hay para esta pauta | No hay para esta pauta |
 
 - **Los pesos reparten la dosis entre órganos**, pero la mejora conjunta sobre la plantilla depende mucho del paciente: un 1 % en próstata 1, un 3 % en pulmón y un 7 % en próstata 2, con 64 pruebas al azar. En próstata 2, además, evita dos criterios incumplidos.
-- **Comprobado con planes bien resueltos:** los 64 candidatos se calculan con 1000 iteraciones, y en próstata 2 la plantilla quedaba a un 0,7 % de su óptimo. Con 4000 iteraciones en 8 de ellos, la media cambia menos de 0,5 puntos y los criterios incumplidos son los mismos. La tabla usa esos valores.
+- **Comprobado con planes bien resueltos:** con un número fijo de 1000 iteraciones, la plantilla de próstata 2 quedaba a un 0,7 % de su óptimo. Ahora el lote para cuando ningún plan mejora más de un 0,05 % en 200 iteraciones, y la plantilla queda a un 0,03 % o menos de L-BFGS-B en los tres pacientes.
 - **La tarjeta clínica está saturada** en este paciente: da la nota máxima en cuanto se cumple el límite, así que no premia bajar más la dosis.
 - **En próstata 1 mandan los límites duros** de la plantilla (recto, dosis máxima), no los pesos.
 

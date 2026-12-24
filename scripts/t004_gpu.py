@@ -177,7 +177,7 @@ def save_candidates(data: dict, reference: float, patient: str) -> None:
     target = ROOT / "data" / "interim" / f"t004_{patient}_candidates.npz"
     np.savez(target, x=result["x"].cpu().numpy(), factors=problem.factors, names=data["term_names"])
     print(
-        "64 candidatos en", result["seconds"], "s e", result["iterations"], "iteraciones;", end=" "
+        "64 candidatos en", result["seconds"], "s,", result["iterations"], "iteraciones;", end=" "
     )
     print("distancia del primero:", result["gap"])
 

@@ -65,13 +65,13 @@ Función pura en `domain`, sin dependencias de PortPy.
 
 | | Pulmón 10 | Próstata 1 | Próstata 2 |
 |---|---|---|---|
-| `S` de la plantilla | 45,9 | 20,0 | −1,1 |
-| `S` del mejor plan | 48,0 | 21,1 | 8,0 |
-| Desviación entre planes | 1,3 | 0,8 | 5,7 |
-| Orden de los planes con λ = 0,5 y con λ = 2, frente a λ = 1 (Spearman) | 1,00 y 1,00 | 0,95 y 0,95 | 0,95 y 0,98 |
+| `S` de la plantilla | 45,9 | 20,0 | 0,0 |
+| `S` del mejor plan | 48,0 | 21,1 | 7,6 |
+| Desviación entre planes | 1,3 | 0,9 | 5,1 |
+| Orden de los planes con λ = 0,5 y con λ = 2, frente a λ = 1 (Spearman) | 1,00 y 1,00 | 0,96 y 0,95 | 0,93 y 0,98 |
 
-- **λ = 1** es estable: entre 0,5 y 2, el orden casi no cambia. Sin castigo sí cambia mucho (0,62 y 0,18 en próstata) y en próstata 2 ganaría un plan con 6 incumplimientos en vez de 4.
-- **Promediar por órgano o por criterio no da lo mismo:** en pulmón, el orden de los planes solo coincide en 0,73.
+- **λ = 1** es estable: entre 0,5 y 2, el orden casi no cambia. Sin castigo sí cambia mucho (0,64 y 0,15 en próstata) y en próstata 2 ganaría un plan con 7 incumplimientos en vez de 4.
+- **Promediar por órgano o por criterio no da lo mismo:** en pulmón, la correlación entre los dos órdenes es solo 0,74.
 
 **Alternativas descartadas** ([ADR-014](../09-decisiones.md#adr-014)): la tarjeta clínica de PortPy, que se informa como medida secundaria en pulmón, y contar los criterios cumplidos.
 

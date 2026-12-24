@@ -7,7 +7,8 @@ paciente. Preparar un paciente tarda minutos, así que la primera llamada lo gua
 
 Una configuración es `solver,beamlets,x,y,z`: el solver y los factores de reducción. Por ejemplo,
 `lbfgs,1,1,1,1` es la resolución completa y `CLARABEL,1,2,2,1` agrupa vóxeles de 2 × 2 × 1.
-`lbfgs@1e8` cambia la penalización por superar un límite de dosis máxima o media.
+`lbfgs@1e8` cambia la penalización por superar un límite de dosis máxima o media. El solver
+`none` no resuelve nada: con `--dump`, solo guarda el problema para la GPU.
 
 Uso: uv run --group feasibility python scripts/t004_feasibility.py Prostate_Patient_1 lbfgs,1,1,1,1
 """
@@ -361,6 +362,9 @@ def run(plan, criteria, template, reduced, solver: str, arguments) -> dict:
     begin = time.perf_counter()
     problem = DoseProblem(opt, reduced, template, penalty)
     build_s = time.perf_counter() - begin
+    if solver == "none":
+        dump(problem, None, arguments.patient)
+        return {"voxels": reduced.A.shape[0], "nonzeros_millions": round(reduced.A.nnz / 1e6, 2)}
     with MemoryPeak() as memory:
         if solver == "lbfgs":
             size = reduced.A.shape[1]
@@ -392,8 +396,8 @@ def run(plan, criteria, template, reduced, solver: str, arguments) -> dict:
     }
 
 
-def dump(problem: DoseProblem, x: np.ndarray, patient: str) -> None:
-    """Guarda el problema y su solución para medir la GPU con `t004_gpu.py`."""
+def dump(problem: DoseProblem, x: np.ndarray | None, patient: str) -> None:
+    """Guarda el problema para `t004_gpu.py`, con el óptimo de referencia si hay solución."""
     target = ROOT / "data" / "interim" / f"t004_{patient}.npz"
     target.parent.mkdir(parents=True, exist_ok=True)
     names = ("quadratic", "over", "under", "target", "limit", "penalty")
@@ -412,7 +416,7 @@ def dump(problem: DoseProblem, x: np.ndarray, patient: str) -> None:
         **matrix,
         **{name: getattr(problem, name) for name in names},
         smooth=smooth.toarray().astype(np.float32),
-        reference=problem.objective(x)[0],
+        reference=np.nan if x is None else problem.objective(x)[0],
     )
 
 

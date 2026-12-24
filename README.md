@@ -31,3 +31,9 @@ uv run pre-commit install     # activa las comprobaciones antes de cada commit
 | Ver los experimentos registrados | `uvx mlflow@3.19.0 ui --backend-store-uri sqlite:///mlruns/mlflow.db` |
 
 Los datos de pacientes van en `data/` y nunca se suben a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
+
+## Calcular en la nube
+
+Los cálculos pesados se hacen en Google Colab, para no descargar los datos por nuestra red ([ADR-015](.sdd/09-decisiones.md#adr-015)):
+
+[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JosuSC/RadOptima/blob/josue-feature/notebooks/2026-12-24_josue_t004-nube.ipynb) Mejora de los planes al cambiar los pesos (T-004)

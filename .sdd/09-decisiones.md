@@ -193,6 +193,18 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** hay que justificar la fórmula en el informe y publicar también los criterios cumplidos y el DVH.
 - **Fecha:** 2026-12-24. **Estado:** aceptada.
 
+### ADR-015
+
+**Las descargas y los cálculos pesados se hacen en Google Colab**
+
+- **Contexto:** cada paciente ocupa entre 0,2 y 0,9 GB y nuestra red va de 0,1 a 0,9 MB/s. 60 pacientes (unos 33 GB) serían entre 10 y 90 horas de descarga.
+- **Decisión:** un cuaderno en `notebooks/` clona el repositorio en Colab, baja los datos de la fuente oficial y calcula allí con la GPU gratuita. Solo vuelven los resultados, que pesan unos KB. El mismo código funciona en local.
+- **Alternativas:**
+  - Kaggle: sigue trabajando con el equipo apagado, pero exige verificar un teléfono. Queda como opción para la búsqueda larga.
+  - Seguir en local: no depende de terceros, pero la red lo hace inviable para 60 pacientes.
+- **Consecuencias:** Colab no garantiza la GPU y sus sesiones duran 12 horas como máximo, así que el trabajo se divide por paciente y se puede reanudar. Los datos no se copian a Drive ni se comparten, por la licencia.
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
 Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002). El 2026-12-23 Josué cerró todas menos D4; el equipo las revisa en el pull request.
