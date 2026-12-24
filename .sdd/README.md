@@ -3,7 +3,7 @@
 Esta carpeta es la **fuente de verdad** de qué construimos en RadOptima y cómo lo hacemos. Seguimos *Spec-Driven Development* (SDD): primero se especifica y se acuerda, después se programa.
 
 > **Proyecto:** *Optimización de la Planificación de Radioterapia*, Equipo 8, Machine Learning (MATCOM).
-> **Estado:** fase de diseño. Todavía no hay base de datos elegida ni código (ver las [decisiones pendientes](09-decisiones.md#decisiones-pendientes)).
+> **Estado:** decisiones principales tomadas y dataset elegido (PortPy). Empieza la construcción (ver las [tareas](08-tareas.md)).
 
 ## Orden de lectura
 

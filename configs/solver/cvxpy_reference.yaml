@@ -1,0 +1,3 @@
+# Solver de referencia (ADR-006)
+kind: cvxpy_reference
+name: CLARABEL

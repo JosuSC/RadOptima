@@ -84,6 +84,7 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
   - Solo CVXPY: más simple, pero limita mucho el refuerzo.
   - Reutilizar el optimizador del dataset: arranque rápido, pero ata el núcleo al dataset elegido.
 - **Consecuencias:** hay que construir y validar un solver propio. A cambio, el bucle se acelera y se abre la puerta a métodos diferenciables.
+- **Seguimiento (2026-12-24):** T-004 justifica la versión rápida. SCS tarda más de 240 s por plan, y la GPU, entre 0,8 y 6 s en lotes de 16 ([SPEC-002](specs/002-factibilidad.md#7-resultados)).
 - **Fecha:** 2026-12-21. **Estado:** aceptada.
 
 ### ADR-007
@@ -115,40 +116,110 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** se escala solo dentro de una máquina. Si algún día hace falta más, el puerto `Optimizer` permite pasar a un servicio o a Ray sin tocar a los agentes.
 - **Fecha:** 2026-12-21. **Estado:** aceptada.
 
+### ADR-009
+
+**Paradigma: buscar y aprender (resuelve D1)**
+
+- **Contexto:** quedan menos de cuatro semanas. No hay pesos humanos públicos, y PortPy trae el plan de referencia pero no los pesos con los que se obtuvo.
+- **Decisión:** dos pasos.
+  1. **Buscar:** una búsqueda bayesiana encuentra, para cada paciente de entrenamiento, los pesos θ* que maximizan la puntuación `S`.
+  2. **Aprender:** un modelo aprende a predecir θ* a partir de la anatomía. Con un paciente nuevo propone θ de una vez y, si hace falta, lo refina con pocas reoptimizaciones.
+- **Alternativas:**
+  - Refuerzo (DQN o PPO): lo más parecido a Shen 2020, pero exige miles de reoptimizaciones y mucho ajuste de la recompensa.
+  - Solo búsqueda bayesiana: no aprende de un paciente a otro.
+  - Agente con LLM: no hay que entrenarlo, pero suele depender de una API comercial y es difícil de reproducir.
+- **Consecuencias:**
+  - La búsqueda es a la vez línea base (B2) y maestra del modelo. Solo genera etiquetas con pacientes de entrenamiento (P7).
+  - «Imitar» pasa a significar imitar a la búsqueda, no a un planificador humano, y así se declara al informar.
+  - La acción de `PlanningEnv` (C6) está pensada para refuerzo. En T-009 se revisa para aceptar un θ completo.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-010
+
+**Dataset: PortPy como único dataset (resuelve D2)**
+
+- **Contexto:** con este plazo no da tiempo a mantener dos adaptadores.
+- **Decisión:** PortPy. TROTS se mide en T-004, pero no se integra.
+- **Alternativas:** TROTS trae pesos por paciente, pero unos 105 pacientes repartidos en 6 protocolos; OpenKBP-Opt tiene referencias sintéticas; esperar a T-004 retrasaría el adaptador.
+- **Consecuencias:**
+  - Se trabaja con unas decenas de pacientes, porque los 329 no caben en los equipos disponibles.
+  - La licencia CC BY-NC 4.0 limita el uso al ámbito académico y prohíbe redistribuir los datos.
+  - Los puertos se mantienen: otro dataset sigue costando solo un adaptador (QA-3).
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-011
+
+**Plazo y alcance: solo pesos y umbrales, con la arquitectura completa (resuelve D3 y D5)**
+
+- **Contexto:** la entrega es en menos de un mes. El equipo de referencia tiene una GPU de 6 GB, 32 GB de RAM, 8 núcleos y 134 GB libres en disco.
+- **Decisión:**
+  - El agente decide pesos y umbrales. Los ángulos de haz quedan fuera: usamos los que eligió el planificador.
+  - La arquitectura v1 se mantiene completa, con DVC incluido.
+- **Alternativas:** incluir los ángulos multiplica por más de cinco la descarga de cada paciente; aligerar la arquitectura (aplazar DVC) ahorraba aprendizaje a costa de reproducibilidad.
+- **Consecuencias:** cada fase deja algo que se puede entregar. Aprender DVC en pocas semanas es un riesgo asumido (R-08). Falta la fecha exacta de entrega.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-012
+
+**uv como gestor de entornos (resuelve D6)**
+
+- **Contexto:** los resultados deben repetirse en cuatro equipos y en la CI.
+- **Decisión:** uv, con las dependencias en `pyproject.toml` y las versiones exactas en `uv.lock`.
+- **Alternativas:** venv + pip no requiere instalar nada, pero fijar versiones es manual; conda es más pesado, y las librerías que usamos ya se distribuyen compiladas en PyPI.
+- **Consecuencias:** cada miembro instala uv una vez y ejecuta `uv sync`. Stable-Baselines3 deja de hacer falta (ADR-009). Optuna y Typer se confirman al implementarlos.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-013
+
+**Los criterios dosis-volumen se evalúan, no se optimizan**
+
+- **Contexto:** el contrato C3 admitía objetivos `dvh`, y C4 prometía el óptimo exacto con CVXPY. Las restricciones dosis-volumen no son convexas, así que esa garantía era falsa.
+- **Decisión:** el optimizador solo recibe funciones convexas. Los criterios dosis-volumen se usan para puntuar el plan (C5), y el agente los persigue de forma indirecta, a través de los pesos.
+- **Alternativas:**
+  - Aproximación convexa (CVaR): da control directo, pero es más estricta que el criterio real. PortPy ya la implementa, así que queda como primera ampliación si hace falta.
+  - Admitirlos solo en el solver rápido: se perdería la referencia exacta que lo valida.
+- **Consecuencias:** el solver de referencia vuelve a ser un juez fiable. Coincide con las plantillas de PortPy, que optimizan términos cuadráticos y comprueban los criterios dosis-volumen después.
+- **Fecha:** 2026-12-23. **Estado:** aceptada.
+
+### ADR-014
+
+**La puntuación `S` mide el porcentaje de dosis permitida que gasta cada órgano (T-005)**
+
+- **Contexto:** la búsqueda necesita una nota que distinga entre planes. En T-004, la tarjeta clínica de PortPy apenas lo hizo (87,3 puntos la plantilla y 87,5 el mejor de 64 planes) y los 64 planes de pulmón cumplieron los 15 criterios.
+- **Decisión:** `S` es 100 menos el porcentaje medio del límite que gasta cada órgano, menos un castigo por cada límite incumplido, con todos los planes escalados a la misma dosis en el tumor. La fórmula exacta está en [SPEC-003](specs/003-puntuacion.md).
+- **Alternativas:**
+  - Tarjeta clínica de PortPy: más fácil de defender, pero se satura y no hay una para nuestra pauta de próstata. Queda como medida secundaria en pulmón.
+  - Contar los criterios cumplidos: la más fácil de explicar, pero no distingue cuando se cumplen todos.
+- **Consecuencias:** hay que justificar la fórmula en el informe y publicar también los criterios cumplidos y el DVH.
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
+### ADR-015
+
+**Las descargas y los cálculos pesados se hacen en Google Colab**
+
+- **Contexto:** cada paciente ocupa entre 0,2 y 0,9 GB y nuestra red va de 0,1 a 0,9 MB/s. 60 pacientes (unos 33 GB) serían entre 10 y 90 horas de descarga.
+- **Decisión:** un cuaderno en `notebooks/` clona el repositorio en Colab, baja los datos de la fuente oficial y calcula allí con la GPU gratuita. Solo vuelven los resultados, que pesan unos KB. El mismo código funciona en local.
+- **Alternativas:**
+  - Kaggle: sigue trabajando con el equipo apagado, pero exige verificar un teléfono. Queda como opción para la búsqueda larga.
+  - Seguir en local: no depende de terceros, pero la red lo hace inviable para 60 pacientes.
+- **Consecuencias:** Colab no garantiza la GPU y sus sesiones duran 12 horas como máximo, así que el trabajo se divide por paciente y se puede reanudar. Los datos no se copian a Drive ni se comparten, por la licencia.
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
-Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002).
+Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002). El 2026-12-23 Josué cerró todas menos D4; el equipo las revisa en el pull request.
 
 ### D1
 
-**Paradigma de aprendizaje**
-
-| Opción | A favor | En contra |
-|---|---|---|
-| Imitar (supervisado) | Barato y estable | No hay pesos humanos públicos: las etiquetas salen de TROTS o de la optimización inversa, y los pesos no son identificables |
-| Superar (refuerzo o búsqueda) | No necesita etiquetas; replica a Shen 2020 | Cada paso es una reoptimización, así que miles de episodios resultan caros |
-| Híbrido | Cubre «imitar o superar», y la imitación acelera el refuerzo | Más trabajo |
-| Agente con LLM | No hay que reentrenar | Depende de una API comercial. En la tarea de OpenGray, un modelo local de 8B acertó entre el 32 y el 44 % frente al 92 % del modelo comercial |
-
-**Recomendación:** el híbrido. Refuerzo solo si T-004 muestra que el bucle es rápido; si no, búsqueda bayesiana.
+**Paradigma de aprendizaje:** resuelta en [ADR-009](#adr-009).
 
 ### D2
 
-**Entorno principal (dataset)**
-
-| Opción | A favor | En contra |
-|---|---|---|
-| PortPy | Cubre pesos y ángulos, con una decisión humana real y un plan de referencia clínico; 329 pacientes | Descarga pesada; optimización lenta si no se submuestrea |
-| OpenKBP-Opt + OpenGray | Menos ingeniería; comparable con un benchmark de 2026 | Sin ángulos; solo cabeza y cuello; referencias sintéticas |
-| TROTS | Pesos y prioridades explícitos; CC BY 4.0 | ≈ 105 pacientes repartidos en 6 protocolos; MATLAB/HDF5; sin ángulos |
-
-**Recomendación:** PortPy como dataset principal y TROTS como segundo dominio, con OpenKBP-Opt + OpenGray como plan B. Ver [04-datos.md](04-datos.md).
+**Entorno principal (dataset):** resuelta en [ADR-010](#adr-010).
 
 ### D3
 
-**Alcance de las acciones**
-
-**Recomendación:** la fase 1 con pesos y umbrales y la fase 2 con ángulos. Los ángulos multiplican la descarga (72 haces en PortPy) y el espacio de acciones.
+**Alcance de las acciones:** resuelta en [ADR-011](#adr-011).
 
 ### D4
 
@@ -158,18 +229,19 @@ Opciones en PortPy:
 - **Próstata:** menos órganos de riesgo y comparable con Shen 2020. Proviene de la colección «Prostate-Anatomical-Edge-Cases», así que hay que revisar si son anatomías atípicas.
 - **Pulmón:** 200 pacientes y más variabilidad.
 
-**Recomendación:** decidir después de T-004.
+**En curso (2026-12-24):** Josué pidió medir cuatro pacientes más por sitio antes de elegir, porque tres no bastan. Se sortearon, con semilla 0, del grupo oficial de entrenamiento: pulmón 13, 69, 121 y 130; próstata 54, 65, 68 y 103 ([SPEC-002](specs/002-factibilidad.md#77-respuestas-y-recomendaciones)).
+
+**Contornos disponibles** en los pacientes de entrenamiento oficiales (sin contorno, ese órgano no se puede proteger ni puntuar):
+
+| | Pulmón | Próstata |
+|---|---|---|
+| Pacientes con todos los órganos del protocolo | 79 de 159 | 94 de 103 |
+| Lo que más falta | Corazón (en 80) y esófago (en 20) | Algún fémur (en 7 como mucho) y recto (en 2) |
 
 ### D5
 
-**Recursos y plazo**
-
-Datos necesarios: GPU disponible, disco libre, ancho de banda y fecha de entrega. De ellos dependen cuántos pacientes se descargan y si el refuerzo es viable.
+**Recursos y plazo:** resuelta en [ADR-011](#adr-011). La entrega será entre el 18 y el 23 de enero de 2027; falta el día exacto.
 
 ### D6
 
-**Stack y gestor de entornos**
-
-Los ADR-005 a ADR-008 la resuelven en parte (el stack completo está en [02-arquitectura.md](02-arquitectura.md#13-stack)). Falta:
-- decidir el gestor de entornos: uv, conda o venv + pip;
-- confirmar, al implementarlos, Stable-Baselines3 (refuerzo), Optuna (búsqueda bayesiana) y Typer (CLI).
+**Stack y gestor de entornos:** resuelta en [ADR-012](#adr-012).

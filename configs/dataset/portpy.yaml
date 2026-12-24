@@ -1,0 +1,4 @@
+name: portpy
+hf_repo: PortPy-Project/PortPy_Dataset
+hf_revision: 336b356c4b3066ece5136ccd099c80f270b4f8c4
+variant: full
