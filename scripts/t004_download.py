@@ -15,11 +15,12 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
+from http.client import HTTPException
 from pathlib import Path
 
 RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 USER_AGENT = {"User-Agent": "radoptima-research"}
-WORKERS = 4
+WORKERS = 8
 RETRIES = 40
 CHUNK = 1 << 20
 
@@ -43,10 +44,17 @@ class RemoteFile:
 
 
 def get_json(url: str):
-    """Lee un JSON público."""
+    """Lee un JSON público, con reintentos porque la red se corta a menudo."""
     request = urllib.request.Request(url, headers=USER_AGENT)
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
+    for attempt in range(1, RETRIES + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.load(response)
+        except (OSError, HTTPException, json.JSONDecodeError) as error:
+            if attempt == RETRIES:
+                raise
+            print(f"reintento {attempt} del listado: {error}", flush=True)
+            time.sleep(min(2**attempt, 30))
 
 
 def list_portpy() -> list[RemoteFile]:
@@ -61,7 +69,8 @@ def list_portpy() -> list[RemoteFile]:
     for patient in HF_PATIENTS:
         planner = get_json(f"{base}/data/{patient}/PlannerBeams.json")
         wanted = {f"Beam_{beam}_Data.h5" for beam in planner["IDs"]}
-        for entry in get_json(f"{api}/{patient}?recursive=1&limit=1000"):
+        entries = get_json(f"{api}/{patient}?recursive=1&limit=1000")
+        for entry in sorted(entries, key=lambda e: e.get("size", 0)):  # lo pequeño, primero
             name = entry["path"].rsplit("/", 1)[-1]
             is_matrix = "/Beams/" in entry["path"] and name.endswith("_Data.h5")
             is_ct_slice = "/DicomFiles/" in entry["path"] and name.startswith("CT.")
@@ -130,7 +139,7 @@ def fetch(remote: RemoteFile) -> dict:
                         while block := response.read1(1 << 16):
                             handle.write(block)
                 error = "conexión cerrada antes de tiempo"
-            except OSError as failure:
+            except (OSError, HTTPException) as failure:
                 error = failure
             # Solo cuentan los intentos seguidos sin avanzar nada.
             now = partial.stat().st_size if partial.exists() else 0

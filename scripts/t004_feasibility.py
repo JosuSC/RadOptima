@@ -1,10 +1,16 @@
 """Prueba de factibilidad (T-004): cuánto cuesta optimizar un paciente real en este equipo.
 
-Cada llamada mide un paciente, una resolución y un solver en su propio proceso, para que la
-memoria pico sea la suya, y añade una línea a `results/t004/mediciones.jsonl`. El problema es el
-de la plantilla de PortPy para el protocolo del paciente.
+Cada llamada mide un paciente con una o varias configuraciones y añade una línea por cada una a
+`results/t004/mediciones.jsonl`. El problema es el de la plantilla de PortPy para el protocolo del
+paciente. Preparar un paciente tarda minutos, así que la primera llamada lo guarda en
+`data/interim/` y las demás lo reutilizan.
 
-Uso: uv run --group feasibility python scripts/t004_feasibility.py Prostate_Patient_1
+Una configuración es `solver,beamlets,x,y,z`: el solver y los factores de reducción. Por ejemplo,
+`lbfgs,1,1,1,1` es la resolución completa y `CLARABEL,1,2,2,1` agrupa vóxeles de 2 × 2 × 1.
+`lbfgs@1e8` cambia la penalización por superar un límite de dosis. En `lbfgs`, los límites de dosis
+media no se imponen, solo se evalúan.
+
+Uso: uv run --group feasibility python scripts/t004_feasibility.py Prostate_Patient_1 lbfgs,1,1,1,1
 """
 
 from __future__ import annotations
@@ -13,7 +19,8 @@ import argparse
 import contextlib
 import io
 import json
-import re
+import pickle
+import threading
 import time
 from pathlib import Path
 
@@ -24,6 +31,7 @@ from scipy.optimize import minimize
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "raw" / "portpy" / "data"
+CACHE_DIR = ROOT / "data" / "interim" / "t004"
 OUTPUT = ROOT / "results" / "t004" / "mediciones.jsonl"
 PROTOCOLS = {"Prostate": "Prostate_26Fx", "Lung": "Lung_2Gy_30Fx"}
 
@@ -140,20 +148,100 @@ def count_criteria(plan, solution, criteria) -> tuple[int, int]:
     return met, total
 
 
-def load(patient: str):
-    """Carga un paciente con los haces del planificador y su plantilla."""
+def expand_cropped(self, struct_name=None, margin_mm=None, new_struct_name=None, **options):
+    """Sustituye a `Structures.expand`: dilata solo la caja que rodea a la estructura.
+
+    Da el mismo resultado, porque la dilatación no puede salir de esa caja, y evita recorrer los
+    más de cien millones de vóxeles del TC en cada paso.
+    """
+    mask = options.get("mask_3d")
+    if mask is None:
+        position = self.structures_dict["name"].index(struct_name)
+        mask = self.structures_dict["structure_mask_3d"][position]
+    if margin_mm <= 0 or not mask.any():
+        return ORIGINAL_EXPAND(self, struct_name, margin_mm, new_struct_name, **options)
+    # Mismas iteraciones que PortPy: todas crecen en x e y, y solo la primera tanda en z.
+    in_x, _, in_z = np.maximum(
+        np.round(margin_mm / np.asarray(self._ct_voxel_resolution_xyz_mm)), 1
+    )
+    rounds = max(1, int(in_x / in_z))
+    per_round = max(1, round(in_x / rounds))
+    growth = (per_round, rounds * per_round, rounds * per_round)
+    box = []
+    for axis in range(3):
+        others = tuple(other for other in range(3) if other != axis)
+        used = np.flatnonzero(mask.any(axis=others))
+        box.append(slice(max(0, used[0] - growth[axis]), used[-1] + 1 + growth[axis]))
+    result = np.zeros_like(mask)
+    result[tuple(box)] = ORIGINAL_EXPAND(
+        self, margin_mm=margin_mm, mask_3d=mask[tuple(box)], return_mask=True
+    )
+    if new_struct_name in self.structures_dict["name"]:
+        self.modify_structure(struct_name=struct_name, mask_3d=result)
+    elif new_struct_name is not None:
+        self.create_structure(new_struct_name=new_struct_name, mask_3d=result)
+    return result if options.get("return_mask") else None
+
+
+ORIGINAL_EXPAND = pp.Structures.expand
+
+
+def load(patient: str, beam_ids: list[int] | None):
+    """Carga un paciente y su plantilla, por defecto con los haces del planificador."""
     data = pp.DataExplorer(data_dir=str(DATA_DIR))
     data.patient_id = patient
     protocol = PROTOCOLS[patient.split("_")[0]]
-    ct, structs, beams = pp.CT(data), pp.Structures(data), pp.Beams(data)
+    ct, structs, beams = pp.CT(data), pp.Structures(data), pp.Beams(data, beam_ids=beam_ids)
     criteria = pp.ClinicalCriteria(data, protocol_name=protocol)
     template = data.load_config_opt_params(protocol_name=protocol)
+    pp.Structures.expand = expand_cropped
     structs.create_opt_structures(opt_params=template, clinical_criteria=criteria)
     matrix = pp.InfluenceMatrix(ct=ct, structs=structs, beams=beams)
     plan = pp.Plan(
         ct=ct, structs=structs, beams=beams, inf_matrix=matrix, clinical_criteria=criteria
     )
-    return ct, beams, plan, criteria, template
+    return plan, criteria, template
+
+
+def load_cached(patient: str, beam_ids: list[int] | None):
+    """Devuelve el paciente preparado y lo que tardó en prepararse la primera vez."""
+    suffix = "_" + "-".join(map(str, beam_ids)) if beam_ids else ""
+    path = CACHE_DIR / f"{patient}{suffix}.pkl"
+    if not path.exists():
+        begin = time.perf_counter()
+        prepared = load(patient, beam_ids)
+        seconds = time.perf_counter() - begin
+        masks = prepared[0].structures.structures_dict["structure_mask_3d"]
+        masks[:] = [np.asarray(mask).astype(np.uint8) for mask in masks]
+        voxel_map = prepared[0].inf_matrix.opt_voxels_dict["ct_to_dose_voxel_map"]
+        voxel_map[:] = [np.asarray(part).astype(np.int32) for part in voxel_map]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_suffix(".tmp")
+        with partial.open("wb") as handle:
+            pickle.dump((prepared, seconds), handle, protocol=5)
+        partial.replace(path)
+    with path.open("rb") as handle:  # archivo propio, creado por esta misma función
+        return pickle.load(handle)
+
+
+class MemoryPeak:
+    """Memoria que añade un bloque de código, muestreada cada 50 ms."""
+
+    def __enter__(self):
+        self._process, self._stop = psutil.Process(), threading.Event()
+        self._base = self._peak = self._process.memory_info().rss
+        self._thread = threading.Thread(target=self._sample, daemon=True)
+        self._thread.start()
+        return self
+
+    def _sample(self) -> None:
+        while not self._stop.wait(0.05):
+            self._peak = max(self._peak, self._process.memory_info().rss)
+
+    def __exit__(self, *_) -> None:
+        self._stop.set()
+        self._thread.join()
+        self.gigabytes = round((self._peak - self._base) / 1e9, 2)
 
 
 def solve_cvxpy(opt, solver: str, limit_s: float) -> tuple[np.ndarray, dict]:
@@ -189,110 +277,128 @@ def solve_lbfgs(problem: DoseProblem, start: np.ndarray, iterations: int):
     }
 
 
-def main() -> None:
-    """Mide un caso y guarda el resultado."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("patient")
-    parser.add_argument("--solver", choices=["CLARABEL", "SCS", "lbfgs"], default="lbfgs")
-    parser.add_argument("--beamlets", type=int, default=0, help="factor sobre el beamlet más fino")
-    parser.add_argument("--voxels", type=int, nargs=3, default=None, help="factores x y z del TC")
-    parser.add_argument("--iterations", type=int, default=300)
-    parser.add_argument("--limit", type=float, default=600, help="segundos máximos del solver")
-    parser.add_argument("--dump", action="store_true", help="guarda el problema para medir la GPU")
-    arguments = parser.parse_args()
+def reduce_matrix(plan, beamlets: int, voxels: list[int]):
+    """Agrupa beamlets y vóxeles; con todos los factores a 1 devuelve la matriz original."""
+    original, options = plan.inf_matrix, {}
+    if beamlets > 1:
+        # Las dos medidas a la vez: si una coincide con la original, PortPy ignora la reducción.
+        options["beamlet_width_mm"] = original.beamlet_width_mm * beamlets
+        options["beamlet_height_mm"] = original.beamlet_height_mm * beamlets
+    if max(voxels) > 1:
+        grid = original.opt_voxels_dict["dose_voxel_resolution_xyz_mm"]
+        options["opt_vox_xyz_res_mm"] = [n * mm for n, mm in zip(voxels, grid, strict=True)]
+    if not options:
+        return original
+    reduced = original.create_down_sample(**options)
+    if reduced.A.shape[1] != reduced.beamlets_dict[-1]["end_beamlet_idx"] + 1:
+        raise RuntimeError("PortPy no redujo la matriz como se pidió")
+    return reduced
 
-    folder = DATA_DIR / arguments.patient
+
+def evaluate(plan, criteria, problem: DoseProblem, x: np.ndarray, reduced) -> dict:
+    """Evalúa el plan sobre la matriz original, aunque se haya optimizado con la reducida."""
+    solution = {"optimal_intensity": x, "inf_matrix": reduced}
+    if reduced is not plan.inf_matrix:
+        solution = reduced.sol_change_inf_matrix(solution, inf_matrix=plan.inf_matrix)
+    dose = plan.inf_matrix.A @ solution["optimal_intensity"]  # Gy por fracción
+    solution["dose_1d"] = dose
+    met, total = count_criteria(plan, solution, criteria)
+    to_percent = 100 * problem.fractions / plan.get_prescription()
+    tumor = dose[plan.inf_matrix.get_opt_voxels_idx("PTV")]
+    excess = problem.A @ x.astype(np.float32) - problem.limit
+    return {
+        "objective": round(problem.objective(x, with_penalty=False)[0], 2),
+        "max_excess_gy": round(float(excess.max()) * problem.fractions, 2),
+        "ptv_d95_pct": round(to_percent * float(pp.Evaluation.get_dose(solution, "PTV", 95)), 1),
+        "ptv_dmax_pct": round(to_percent * float(tumor.max()), 1),
+        "criteria_met": f"{met}/{total}",
+    }
+
+
+def run(plan, criteria, template, reduced, solver: str, arguments) -> dict:
+    """Optimiza con una configuración y devuelve sus medidas."""
+    solver, _, penalty = solver.partition("@")
+    penalty = float(penalty or 1e8)
+    opt = pp.Optimization(plan, inf_matrix=reduced, opt_params=template, clinical_criteria=criteria)
     begin = time.perf_counter()
-    with contextlib.redirect_stdout(io.StringIO()):
-        ct, beams, plan, criteria, template = load(arguments.patient)
-        load_s = time.perf_counter() - begin
-        reduced = plan.inf_matrix
-        options = {}
-        if arguments.beamlets:
-            options["beamlet_width_mm"] = beams.get_finest_beamlet_width() * arguments.beamlets
-            options["beamlet_height_mm"] = beams.get_finest_beamlet_height() * arguments.beamlets
-        if arguments.voxels:
-            pairs = zip(ct.get_ct_res_xyz_mm(), arguments.voxels, strict=True)
-            options["opt_vox_xyz_res_mm"] = [size * factor for size, factor in pairs]
-        if options:
-            reduced = plan.inf_matrix.create_down_sample(**options)
-        opt = pp.Optimization(
-            plan, inf_matrix=reduced, opt_params=template, clinical_criteria=criteria
-        )
-        begin = time.perf_counter()
-        problem = DoseProblem(opt, reduced, template, penalty=1e6)
-        if arguments.dump:
-            target = ROOT / "data" / "interim" / f"t004_{arguments.patient}.npz"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            np.savez(
-                target,
-                data=problem.A.data,
-                indices=problem.A.indices,
-                indptr=problem.A.indptr,
-                shape=problem.A.shape,
-                quadratic=problem.quadratic,
-                over=problem.over,
-                under=problem.under,
-                target=problem.target,
-                limit=problem.limit,
-                penalty=problem.penalty,
-            )
-        if arguments.solver == "lbfgs":
+    problem = DoseProblem(opt, reduced, template, penalty)
+    build_s = time.perf_counter() - begin
+    if arguments.dump:
+        dump(problem, arguments.patient)
+    with MemoryPeak() as memory:
+        if solver == "lbfgs":
             size = reduced.A.shape[1]
             x, record = solve_lbfgs(problem, np.zeros(size), arguments.iterations)
             changed = json.loads(json.dumps(template))
             for term in changed["objective_functions"]:
                 if term.get("structure_name") in ("RECTUM", "BLADDER", "ESOPHAGUS", "HEART"):
                     term["weight"] *= 3
-            again = DoseProblem(opt, reduced, changed, penalty=1e6)
+            again = DoseProblem(opt, reduced, changed, penalty)
             _, warm = solve_lbfgs(again, x, arguments.iterations)
             _, cold = solve_lbfgs(again, np.zeros(size), arguments.iterations)
             record["new_weights_warm_s"] = warm["solver_s"]
             record["new_weights_cold_s"] = cold["solver_s"]
         else:
-            x, record = solve_cvxpy(opt, arguments.solver, arguments.limit)
-        optimize_s = time.perf_counter() - begin
-        solution = {"optimal_intensity": x, "inf_matrix": reduced}
-        if options:
-            solution = reduced.sol_change_inf_matrix(solution, inf_matrix=plan.inf_matrix)
-        met, total = count_criteria(plan, solution, criteria)
-        dose = plan.inf_matrix.A @ solution["optimal_intensity"]
-        ptv = dose[plan.inf_matrix.get_opt_voxels_idx("PTV")]
-        excess = problem.A @ x.astype(np.float32) - problem.limit
-        record |= {
-            "objective": round(problem.objective(x, with_penalty=False)[0], 2),
-            "max_excess_gy": round(float(excess.max()) * problem.fractions, 2),
-            "ptv_d95_pct": round(
-                100
-                * pp.Evaluation.get_dose(solution, "PTV", 95)
-                * problem.fractions
-                / plan.get_prescription(),
-                1,
-            ),
-            "ptv_dmax_pct": round(
-                100 * float(ptv.max()) * problem.fractions / plan.get_prescription(), 1
-            ),
-            "criteria_met": f"{met}/{total}",
-        }
-    record = {
-        "patient": arguments.patient,
-        "solver": arguments.solver,
-        "beamlet_factor": arguments.beamlets,
-        "voxel_factor": arguments.voxels,
+            begin = time.perf_counter()
+            x, record = solve_cvxpy(opt, solver, arguments.limit)
+            record["with_modeling_s"] = round(time.perf_counter() - begin, 2)
+    return {
         "voxels": reduced.A.shape[0],
         "beamlets": reduced.A.shape[1],
-        "nonzeros_millions": round(reduced.A.nnz / 1e6, 1),
+        "nonzeros_millions": round(reduced.A.nnz / 1e6, 2),
         "matrix_mb": round(problem.A.data.nbytes * 2 / 1e6),
-        "disk_gb": round(sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) / 1e9, 2),
-        "load_s": round(load_s, 1),
-        "optimize_total_s": round(optimize_s, 1),
-        "peak_ram_gb": round(psutil.Process().memory_info().peak_wset / 1e9, 1),
+        "build_s": round(build_s, 2),
+        "solver_ram_gb": memory.gigabytes,
         **record,
+        **evaluate(plan, criteria, problem, x, reduced),
     }
+
+
+def dump(problem: DoseProblem, patient: str) -> None:
+    """Guarda el problema para medir la GPU con `t004_gpu.py`."""
+    target = ROOT / "data" / "interim" / f"t004_{patient}.npz"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    names = ("quadratic", "over", "under", "target", "limit", "penalty")
+    matrix = {name: getattr(problem.A, name) for name in ("data", "indices", "indptr", "shape")}
+    np.savez(target, **matrix, **{name: getattr(problem, name) for name in names})
+
+
+def main() -> None:
+    """Mide las configuraciones pedidas y guarda cada resultado en cuanto termina."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("patient")
+    parser.add_argument("runs", nargs="+", help="solver,beamlets,x,y,z")
+    parser.add_argument("--iterations", type=int, default=300)
+    parser.add_argument("--limit", type=float, default=600, help="segundos máximos del solver")
+    parser.add_argument("--beams", type=int, nargs="+", help="solo estos haces, para depurar")
+    parser.add_argument("--dump", action="store_true", help="guarda el problema para medir la GPU")
+    arguments = parser.parse_args()
+
+    silence = io.StringIO()  # PortPy escribe mucho por pantalla
+    begin = time.perf_counter()
+    with contextlib.redirect_stdout(silence):
+        (plan, criteria, template), prepare_s = load_cached(arguments.patient, arguments.beams)
+    common = {
+        "patient": arguments.patient,
+        "beams": len(plan.beams.get_all_beam_ids()),
+        "prepare_s": round(prepare_s, 1),
+        "load_s": round(time.perf_counter() - begin, 1),
+    }
+    print(json.dumps(common), flush=True)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    with OUTPUT.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    print(re.sub(r'", "|, "', "\n", json.dumps(record, ensure_ascii=False)))
+    matrices = {}
+    for text in arguments.runs:
+        solver, *factors = text.split(",")
+        beamlets, *voxels = map(int, factors)
+        with contextlib.redirect_stdout(silence):
+            if (key := (beamlets, *voxels)) not in matrices:
+                matrices[key] = reduce_matrix(plan, beamlets, voxels)
+            measures = run(plan, criteria, template, matrices[key], solver, arguments)
+        record = {**common, "solver": solver, "beamlet_factor": beamlets, "voxel_factor": voxels}
+        record |= measures
+        with OUTPUT.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        print(text, json.dumps(measures, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":
