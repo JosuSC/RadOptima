@@ -22,6 +22,7 @@ OUTPUT = ROOT / "results" / "t004" / "gpu.jsonl"
 TOLERANCE = 1e-3
 MAX_ITERATIONS = 4000
 CHECK_EVERY = 25
+STALL_WINDOW = 200
 
 
 class BatchProblem:
@@ -104,10 +105,13 @@ def time_gradient(problem: BatchProblem, seconds: float = 3.0) -> float:
     return round(1000 * (time.perf_counter() - begin) / count, 2)
 
 
-def solve(problem: BatchProblem, reference: float, limit: int = MAX_ITERATIONS) -> dict:
+def solve(
+    problem: BatchProblem, reference: float, limit: int = MAX_ITERATIONS, stall: float = 0
+) -> dict:
     """Gradiente proyectado acelerado, con paso y reinicio propios de cada candidato.
 
-    Para cuando el primer candidato llega a la tolerancia o al agotar `limit` iteraciones.
+    Para cuando el primer candidato llega a la tolerancia o al agotar `limit` iteraciones. Con
+    `stall`, para cuando ningún candidato mejora más de esa fracción en `STALL_WINDOW` iteraciones.
     """
     x = y = problem.start
     dose_x = dose_y = problem.A @ x
@@ -116,6 +120,7 @@ def solve(problem: BatchProblem, reference: float, limit: int = MAX_ITERATIONS) 
     curvature = torch.full((candidates,), 1.0, device=x.device)
     best = problem.value(x, dose_x)
     begin, products, history = time.perf_counter(), 0, []
+    earlier = best
     for iteration in range(1, limit + 1):
         slope, value_y = problem.gradient(y, dose_y), problem.value(y, dose_y)
         while True:  # aumenta la curvatura de los candidatos cuyo paso es demasiado largo
@@ -139,8 +144,12 @@ def solve(problem: BatchProblem, reference: float, limit: int = MAX_ITERATIONS) 
         if iteration % CHECK_EVERY == 0:
             gap = float(best[0]) / reference - 1
             history.append((iteration, round(time.perf_counter() - begin, 2), round(gap, 5)))
-            if gap <= TOLERANCE and limit == MAX_ITERATIONS:
+            if gap <= TOLERANCE and limit == MAX_ITERATIONS and not stall:
                 break
+        if stall and iteration % STALL_WINDOW == 0:
+            if bool(((earlier - best) <= stall * best).all()):
+                break
+            earlier = best
     problem.wait()
     return {
         "seconds": round(time.perf_counter() - begin, 2),
@@ -164,10 +173,13 @@ def check_batch(data: dict, reference: float) -> None:
 def save_candidates(data: dict, reference: float, patient: str) -> None:
     """Resuelve 64 candidatos con pesos muy distintos y los guarda para `t004_score.py`."""
     problem = BatchProblem(data, "cuda", 64, spread=10)
-    result = solve(problem, reference, limit=1000)
+    result = solve(problem, reference, limit=4000, stall=5e-4)
     target = ROOT / "data" / "interim" / f"t004_{patient}_candidates.npz"
     np.savez(target, x=result["x"].cpu().numpy(), factors=problem.factors, names=data["term_names"])
-    print("64 candidatos en", result["seconds"], "s; distancia del primero:", result["gap"])
+    print(
+        "64 candidatos en", result["seconds"], "s e", result["iterations"], "iteraciones;", end=" "
+    )
+    print("distancia del primero:", result["gap"])
 
 
 def main() -> None:

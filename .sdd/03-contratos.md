@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.2 (borrador), 2026-12-23.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
+> **Versión v0.3 (borrador), 2026-12-24.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Cuando exista el código (T-006), cada contrato tendrá sus tests en `tests/contracts/`.
 
@@ -122,7 +122,7 @@ Lo que decide el agente.
 | `metrics` | `dict[str, float]` | Métricas por estructura (`PTV_70.D95`, `Parotid_L.Dmean`, …) |
 | `criteria_met` | `dict[str, bool]` | Cumplimiento de cada criterio |
 | `hard_violations` | `int` | Número de criterios duros incumplidos |
-| `score` | `float` | Puntuación clínica `S`; su definición se fija en la spec del evaluador (T-005) |
+| `score` | `float` | Puntuación clínica `S`, definida en [SPEC-003](specs/003-puntuacion.md); más alta es mejor y solo compara planes del mismo caso |
 
 **Garantías:** es una función pura: la misma entrada produce siempre la misma salida.
 
@@ -176,3 +176,4 @@ Un registro por ejecución. Se materializa como una ejecución de MLflow guardad
 | v0 | 2026-12-20 | Borrador inicial (T-001) |
 | v0.1 | 2026-12-22 | Puertos P1–P6, implementaciones de C4 con su contrato de equivalencia, y C8 en MLflow (T-014) |
 | v0.2 | 2026-12-23 | C3 solo admite funciones convexas: se retiran `dvh`, `gEUD` y `volume`, y se añaden `quadratic` y `smoothness` (T-017) |
+| v0.3 | 2026-12-24 | C5: `score` queda definida en SPEC-003 (T-005) |

@@ -7,7 +7,8 @@ De cada haz baja todo menos la matriz completa (`inf_matrix_full`), que ocupa el
 no usamos. Para eso lee el HDF5 remoto por trozos, así que la suma de comprobación oficial, que es
 del archivo entero, no se puede comprobar: se verifican los tamaños.
 
-Uso: uv run python scripts/t004_download.py
+Uso: uv run python scripts/t004_download.py [paciente …]
+Sin pacientes, baja los tres de la prueba y el paquete de TROTS.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import json
 import sys
 import time
 import urllib.request
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from http.client import HTTPException
@@ -67,7 +69,7 @@ def get_json(url: str):
             time.sleep(min(2**attempt, 30))
 
 
-def list_portpy() -> list[RemoteFile]:
+def list_portpy(patients: Sequence[str]) -> list[RemoteFile]:
     """Lista los archivos de cada paciente.
 
     Incluye solo las matrices de los haces del planificador y omite los cortes de TC en DICOM,
@@ -76,7 +78,7 @@ def list_portpy() -> list[RemoteFile]:
     api = f"https://huggingface.co/api/datasets/{HF_REPO}/tree/{HF_REVISION}/data"
     base = f"https://huggingface.co/datasets/{HF_REPO}/resolve/{HF_REVISION}"
     files = []
-    for patient in HF_PATIENTS:
+    for patient in patients:
         planner = get_json(f"{base}/data/{patient}/PlannerBeams.json")
         wanted = {f"Beam_{beam}_Data.h5" for beam in planner["IDs"]}
         entries = get_json(f"{api}/{patient}?recursive=1&limit=1000")
@@ -270,7 +272,9 @@ def is_beam_matrix(remote: RemoteFile) -> bool:
 
 def main() -> int:
     """Descarga todo y escribe el manifiesto."""
-    files = list_portpy() + list_trots()  # en orden: el primer paciente se puede medir antes
+    chosen = sys.argv[1:]
+    # En orden: el primer paciente se puede medir antes de que lleguen los demás.
+    files = list_portpy(chosen or HF_PATIENTS) + ([] if chosen else list_trots())
     total = sum(remote.size for remote in files)
     print(f"{len(files)} archivos, {total / 1e9:.2f} GB", flush=True)
     start, done, manifest, failures = time.time(), 0, [], []
@@ -290,9 +294,13 @@ def main() -> int:
             if remote.size > 5e7:
                 rate = done / 1e6 / (time.time() - start)
                 print(f"{done / 1e9:.2f}/{total / 1e9:.2f} GB, {rate:.1f} MB/s", flush=True)
+    path = RAW_DIR / "t004_manifest.json"
+    previous = json.loads(path.read_text(encoding="utf-8"))["files"] if path.exists() else []
+    renewed = {entry["target"] for entry in manifest}
+    manifest += [entry for entry in previous if entry["target"] not in renewed]
     manifest.sort(key=lambda entry: entry["target"])
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    (RAW_DIR / "t004_manifest.json").write_text(
+    path.write_text(
         json.dumps({"hf_revision": HF_REVISION, "files": manifest}, indent=2), encoding="utf-8"
     )
     print(f"Listo en {time.time() - start:.0f} s. Fallos: {len(failures)}", *failures, sep="\n")

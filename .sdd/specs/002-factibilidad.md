@@ -98,7 +98,7 @@ Al triplicar los pesos de recto, vejiga, esófago y corazón, ahorra un 58 % en 
 
 ### 7.4 Datos
 
-- La matriz completa ocupa el 85 % de cada archivo de haz y no se usa. Sin ella, el paciente de pulmón ocupa 185 MB y el segundo de próstata 390 MB.
+- La matriz completa ocupa el 85 % de cada archivo de haz y no se usa. Sin ella, el paciente de pulmón ocupa 185 MB y el segundo de próstata 390 MB. En ocho pacientes más, elegidos al azar, la estimación va de 0,2 a 0,9 GB, con una media de 0,54 GB: 60 pacientes serían unos 33 GB.
 - Preparar un paciente (anillos y matriz) tarda entre 35 y 135 s, una sola vez.
 - **TROTS, hígado:** 10 casos en 1,9 GB (1,7 GB comprimido). Un caso carga en 3 s y tiene 961 beamlets, 120 000 filas y 37 millones de elementos no nulos, muchos en matrices densas.
 - La red es el límite real: unos 100 a 900 KB/s, con cortes.

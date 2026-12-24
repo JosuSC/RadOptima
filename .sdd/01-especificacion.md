@@ -88,7 +88,7 @@ Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se 
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
 | R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Solver rápido por lotes en GPU ([ADR-006](09-decisiones.md#adr-006)), que baja a entre 0,8 y 6 s por plan ([SPEC-002](specs/002-factibilidad.md#71-tiempo-por-plan-a-resolución-completa)), y un límite de reoptimizaciones por paciente en la búsqueda. Agrupar vóxeles queda descartado para los resultados finales |
-| R-02 | Descargas grandes (entre 1,4 y 3,5 GB por paciente en los cuatro de PortPy que comprobamos) y red lenta | Medio | Bajar solo la matriz dispersa de cada haz: entre 0,2 y 0,4 GB por paciente ([SPEC-002](specs/002-factibilidad.md#74-datos)) |
+| R-02 | Descargas grandes (entre 1,4 y 3,5 GB por paciente en los cuatro de PortPy que comprobamos) y red lenta | Medio | Bajar solo la matriz dispersa de cada haz: entre 0,2 y 0,9 GB por paciente ([SPEC-002](specs/002-factibilidad.md#74-datos)) |
 | R-03 | Los pesos no son identificables: muchos θ producen el mismo plan | Medio | Evaluar en el espacio de dosis y DVH, no por el error en los pesos |
 | R-04 | Los planes de fluencia no son entregables sin secuenciar el MLC | Medio | Declararlo como limitación y medir la complejidad de la fluencia |
 | R-05 | Licencias no comerciales o de acceso controlado | Medio | Solo uso académico y sin redistribución (ver [04-datos.md](04-datos.md)) |

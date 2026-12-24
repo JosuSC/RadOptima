@@ -181,6 +181,18 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** el solver de referencia vuelve a ser un juez fiable. Coincide con las plantillas de PortPy, que optimizan términos cuadráticos y comprueban los criterios dosis-volumen después.
 - **Fecha:** 2026-12-23. **Estado:** aceptada.
 
+### ADR-014
+
+**La puntuación `S` mide el porcentaje de dosis permitida que gasta cada órgano (T-005)**
+
+- **Contexto:** la búsqueda necesita una nota que distinga entre planes. En T-004, la tarjeta clínica de PortPy apenas lo hizo (87,3 puntos la plantilla y 87,5 el mejor de 64 planes) y los 64 planes de pulmón cumplieron los 15 criterios.
+- **Decisión:** `S` es 100 menos el porcentaje medio del límite que gasta cada órgano, menos un castigo por cada límite incumplido, con todos los planes escalados a la misma dosis en el tumor. La fórmula exacta está en [SPEC-003](specs/003-puntuacion.md).
+- **Alternativas:**
+  - Tarjeta clínica de PortPy: más fácil de defender, pero se satura y no hay una para nuestra pauta de próstata. Queda como medida secundaria en pulmón.
+  - Contar los criterios cumplidos: la más fácil de explicar, pero no distingue cuando se cumplen todos.
+- **Consecuencias:** hay que justificar la fórmula en el informe y publicar también los criterios cumplidos y el DVH.
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
 Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002). El 2026-12-23 Josué cerró todas menos D4; el equipo las revisa en el pull request.
@@ -205,11 +217,11 @@ Opciones en PortPy:
 - **Próstata:** menos órganos de riesgo y comparable con Shen 2020. Proviene de la colección «Prostate-Anatomical-Edge-Cases», así que hay que revisar si son anatomías atípicas.
 - **Pulmón:** 200 pacientes y más variabilidad.
 
-**Recomendación:** con los tres pacientes de T-004 no basta para elegir. Medir cuatro más por sitio y decidir con esos datos ([SPEC-002](specs/002-factibilidad.md#77-respuestas-y-recomendaciones)).
+**En curso (2026-12-24):** Josué pidió medir cuatro pacientes más por sitio antes de elegir, porque tres no bastan. Se sortearon, con semilla 0, del grupo oficial de entrenamiento: pulmón 13, 69, 121 y 130; próstata 54, 65, 68 y 103 ([SPEC-002](specs/002-factibilidad.md#77-respuestas-y-recomendaciones)).
 
 ### D5
 
-**Recursos y plazo:** resuelta en [ADR-011](#adr-011), salvo la fecha exacta de entrega.
+**Recursos y plazo:** resuelta en [ADR-011](#adr-011). La entrega será entre el 18 y el 23 de enero de 2027; falta el día exacto.
 
 ### D6
 

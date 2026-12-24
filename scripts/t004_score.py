@@ -31,6 +31,14 @@ def summary(title: str, values: np.ndarray) -> None:
     )
 
 
+def plan_score(table: np.ndarray, names: list[str]) -> np.ndarray:
+    """Puntuación `S` de cada plan, según SPEC-003."""
+    structures = np.array([name.split()[0] for name in names])
+    organs = sorted(set(structures) - {"PTV", "GTV", "CTV"})
+    usage = np.mean([table[:, structures == organ].mean(axis=1) for organ in organs], axis=0)
+    return 100 - usage - np.clip(table - 100.1, 0, None).sum(axis=1)
+
+
 def main() -> None:
     """Puntúa los candidatos y guarda la tabla."""
     patient = sys.argv[1]
@@ -64,9 +72,12 @@ def main() -> None:
     failed = (table > 100.1).sum(axis=1)
     summary("Criterios incumplidos", failed.astype(float))
     summary("Media de los órganos (% del límite)", average)
-    allowed = failed <= failed[0]
-    best = int(np.argmin(np.where(allowed, average, np.inf)))
-    print(f"Mejor sin incumplir más que la plantilla: {average[best]:.2f}", end=" ")
+    score = plan_score(table, names)
+    summary("Puntuación S", score)
+    best = int(np.argmax(score))
+    print(f"Mejora de S sobre la plantilla: {score[best] - score[0]:.2f}", end=" | ")
+    print(f"incumplidos: {failed[0]} -> {failed[best]} | mejores que la plantilla:", end=" ")
+    print(f"{int((score > score[0]).sum())} de {len(score) - 1}")
     print(
         {
             str(n): round(float(f), 2)
@@ -79,6 +90,7 @@ def main() -> None:
         "patient": patient,
         "criteria": names,
         "percent_of_limit": table.round(2).tolist(),
+        "score": score.round(3).tolist(),
         "scorecard": np.round(np.array(scores, float), 3).tolist(),
     }
     output = ROOT / "results" / "t004" / "puntuaciones.jsonl"

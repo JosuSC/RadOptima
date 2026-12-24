@@ -51,6 +51,7 @@ Alineadas con la Sección 6.2 del estado del arte:
 
 | Nivel | Métricas |
 |---|---|
+| Principal | Puntuación `S` y su diferencia con la plantilla, `ΔS` ([SPEC-003](specs/003-puntuacion.md)) |
 | Calidad dosimétrica | % de criterios clínicos cumplidos; D95 y D98 del PTV; Dmedia y Dmáx de los órganos de riesgo; índices de conformidad y homogeneidad |
 | Fidelidad a la referencia (PI-1) | Error en los puntos del DVH respecto a la referencia |
 | Eficiencia | Reoptimizaciones y tiempo hasta un plan aceptable |
