@@ -1,28 +1,38 @@
 """Descarga los casos de la prueba de factibilidad (T-004) y verifica su integridad.
 
-Es código puntual: la etapa `fetch` del pipeline (T-007) lo sustituirá. Solo usa la
-biblioteca estándar, reanuda descargas a medias y escribe un manifiesto en `data/raw/`.
+Es código puntual: la etapa `fetch` del pipeline (T-007) lo sustituirá. Reanuda descargas a medias
+y escribe un manifiesto en `data/raw/`.
 
-Uso: python scripts/t004_download.py
+De cada haz baja todo menos la matriz completa (`inf_matrix_full`), que ocupa el 85 % del archivo y
+no usamos. Para eso lee el HDF5 remoto por trozos, así que la suma de comprobación oficial, que es
+del archivo entero, no se puede comprobar: se verifican los tamaños.
+
+Uso: uv run python scripts/t004_download.py
 """
 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import sys
 import time
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from http.client import HTTPException
 from pathlib import Path
+
+import h5py
+import numpy as np
 
 RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 USER_AGENT = {"User-Agent": "radoptima-research"}
 WORKERS = 8
 RETRIES = 40
 CHUNK = 1 << 20
+BLOCK = 1 << 18
+SKIPPED_DATASET = "inf_matrix_full"
 
 HF_REPO = "PortPy-Project/PortPy_Dataset"
 HF_REVISION = "336b356c4b3066ece5136ccd099c80f270b4f8c4"
@@ -159,14 +169,117 @@ def fetch(remote: RemoteFile) -> dict:
     return asdict(remote)
 
 
+class RangeFile(io.RawIOBase):
+    """Archivo remoto de solo lectura que pide por HTTP únicamente los trozos que se leen."""
+
+    def __init__(self, url: str, size: int) -> None:
+        self.url, self.size, self.position, self.blocks = url, size, 0, {}
+        self.downloaded = 0
+
+    def readable(self) -> bool:
+        """Siempre se puede leer."""
+        return True
+
+    def seekable(self) -> bool:
+        """Siempre se puede saltar a otra posición."""
+        return True
+
+    def tell(self) -> int:
+        """Posición actual."""
+        return self.position
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        """Cambia la posición sin descargar nada."""
+        self.position = offset + (0, self.position, self.size)[whence]
+        return self.position
+
+    def readinto(self, buffer) -> int:
+        """Llena `buffer`, pidiendo solo los bloques que falten."""
+        end = min(self.position + len(buffer), self.size)
+        start = self.position
+        while self.position < end:
+            number, skip = divmod(self.position, BLOCK)
+            if number not in self.blocks:
+                first = number * BLOCK
+                self.blocks[number] = self.fetch(first, min(first + BLOCK, self.size))
+            piece = self.blocks[number][skip : skip + end - self.position]
+            begin = self.position - start
+            buffer[begin : begin + len(piece)] = piece
+            self.position += len(piece)
+        return self.position - start
+
+    def fetch(self, start: int, end: int) -> bytes:
+        """Descarga los bytes [start, end), reanudando tras cada corte."""
+        content, attempt = bytearray(), 0
+        while len(content) < end - start:
+            before = len(content)
+            headers = USER_AGENT | {"Range": f"bytes={start + before}-{end - 1}"}
+            error = "conexión cerrada antes de tiempo"
+            try:
+                request = urllib.request.Request(self.url, headers=headers)
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    if response.status != 206:
+                        raise RuntimeError("el servidor no admite descargas parciales")
+                    while block := response.read1(1 << 16):
+                        content += block
+            except (OSError, HTTPException) as failure:
+                error = failure
+            attempt = 0 if len(content) > before else attempt + 1
+            if attempt == RETRIES:
+                raise RuntimeError(f"descarga incompleta: {error}")
+            if len(content) < end - start:
+                time.sleep(min(2**attempt, 30))
+        self.downloaded += len(content)
+        return bytes(content)
+
+
+def fetch_beam(remote: RemoteFile) -> dict:
+    """Descarga un haz sin su matriz completa y lo guarda como un HDF5 más pequeño."""
+    target = RAW_DIR / remote.target
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(target.name + ".tmp")
+        source = RangeFile(remote.url, remote.size)
+        with h5py.File(source, "r") as origin, h5py.File(partial, "w") as copy:
+
+            def transfer(name: str, item) -> None:
+                if not isinstance(item, h5py.Dataset) or name == SKIPPED_DATASET:
+                    return
+                offset, size = item.id.get_offset(), item.id.get_storage_size()
+                if offset is not None and size > BLOCK:  # bloque continuo: en una petición
+                    content = source.fetch(offset, offset + size)
+                    copy[name] = np.frombuffer(content, item.dtype).reshape(item.shape)
+                else:
+                    copy[name] = item[()]
+
+            origin.visititems(transfer)
+        partial.replace(target)
+        target.with_name(target.name + ".part").unlink(missing_ok=True)
+    return asdict(remote) | {
+        "algorithm": None,
+        "checksum": None,
+        "skipped": SKIPPED_DATASET,
+        "local_size": target.stat().st_size,
+    }
+
+
+def is_beam_matrix(remote: RemoteFile) -> bool:
+    """Indica si el archivo es la matriz de un haz."""
+    return "/Beams/" in remote.target and remote.target.endswith("_Data.h5")
+
+
 def main() -> int:
     """Descarga todo y escribe el manifiesto."""
     files = list_portpy() + list_trots()  # en orden: el primer paciente se puede medir antes
     total = sum(remote.size for remote in files)
     print(f"{len(files)} archivos, {total / 1e9:.2f} GB", flush=True)
     start, done, manifest, failures = time.time(), 0, [], []
-    with ThreadPoolExecutor(WORKERS) as pool:
-        jobs = {pool.submit(fetch, remote): remote for remote in files}
+    # Procesos y no hilos: h5py solo deja leer a un hilo a la vez.
+    with ProcessPoolExecutor(WORKERS) as pool:
+        jobs = {
+            pool.submit(fetch_beam if is_beam_matrix(remote) else fetch, remote): remote
+            for remote in files
+        }
         for job in as_completed(jobs):
             remote = jobs[job]
             try:
