@@ -19,7 +19,7 @@ La arquitectura existe para resolver bien un bucle que se repite miles de veces:
 
 ### Restricciones
 
-- Plazo de un curso y un equipo de cuatro estudiantes.
+- Plazo de un curso y un equipo de cinco estudiantes.
 - Solo herramientas gratuitas y de código abierto.
 - Los datos no pueden ir a git ni redistribuirse (licencias).
 - Cómputo y ancho de banda limitados ([ADR-011](09-decisiones.md#adr-011)).

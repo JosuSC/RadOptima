@@ -122,6 +122,18 @@ Al triplicar los pesos de recto, vejiga, esófago y corazón, ahorra un 58 % en 
 - **La tarjeta clínica está saturada** en este paciente: da la nota máxima en cuanto se cumple el límite, así que no premia bajar más la dosis.
 - **En próstata 1 mandan los límites duros** de la plantilla (recto, dosis máxima), no los pesos.
 
+**Pacientes medidos después**, de los ocho sorteados para elegir el sitio. Mismo método, con 64 planes por paciente:
+
+| Paciente | `S`: plantilla → mejor | Mejora | Criterios incumplidos |
+|---|---|---|---|
+| Pulmón 130 (sin contorno de corazón ni esófago) | 38,4 → 41,1 | 2,8 | 0 → 0 de 9 |
+| Próstata 54 | 34,0 → 35,2 | 1,3 | 2 → 1 de 11 |
+| Próstata 65 | 16,7 → 18,7 | 2,0 | 5 → 5 de 11 |
+| Próstata 68 | 19,5 → 22,7 | 3,2 | 5 → 4 de 11 |
+| Próstata 103 | 49,3 → 54,2 | 4,8 | 1 → 1 de 7 |
+
+Faltan pulmón 13, 69 y 121.
+
 ### 7.6 Precio de la matriz dispersa
 
 En próstata 1 con 7 haces, la matriz dispersa subestima el D95 del tumor en 11,7 puntos (99,7 % frente a 111,4 %). Reescalado al mismo D95, el plan cumple 7 criterios de 11 en vez de 8. Los planes del informe final deben evaluarse con la matriz completa.

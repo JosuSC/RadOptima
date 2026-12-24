@@ -5,6 +5,8 @@
 
 Toda la especificación está en [`.sdd/`](.sdd/README.md), siguiendo *Spec-Driven Development*: constitución, especificación, arquitectura, contratos, datos, metodología, buenas prácticas, flujo de git, tareas y decisiones.
 
+**Plan de trabajo:** [lista de pendientes](docs/checklist.md) y [reparto de tareas](docs/reparto-de-tareas.md).
+
 ## Cómo contribuir
 
 - `main` es la rama estable: **nunca** se hacen commits directos.

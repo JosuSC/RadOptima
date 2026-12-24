@@ -32,7 +32,7 @@ Ninguno. Los contratos se validan al crear los objetos: un `Case` mal formado no
 - [x] CA-1: los tests, el lint y las reglas entre capas pasan en local.
 - [x] CA-2: una importación prohibida entre capas hace fallar `lint-imports`.
 - [x] CA-3: `RunTracker` guarda configuración, commit, métricas y artefactos en local.
-- [ ] CA-4: la CI pasa en Linux y Windows (se comprueba en el primer pull request).
+- [x] CA-4: la CI pasa en Linux y Windows (comprobado en el pull request del 2026-12-24).
 
 ## 6. Plan técnico
 

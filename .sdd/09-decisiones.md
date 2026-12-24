@@ -84,7 +84,7 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
   - Solo CVXPY: más simple, pero limita mucho el refuerzo.
   - Reutilizar el optimizador del dataset: arranque rápido, pero ata el núcleo al dataset elegido.
 - **Consecuencias:** hay que construir y validar un solver propio. A cambio, el bucle se acelera y se abre la puerta a métodos diferenciables.
-- **Seguimiento (2026-12-24):** T-004 justifica la versión rápida. SCS tarda más de 240 s por plan, y la GPU, entre 0,8 y 6 s en lotes de 16 ([SPEC-002](specs/002-factibilidad.md#7-resultados)).
+- **Seguimiento (2026-12-24):** T-004 justifica la versión rápida. SCS tarda más de 240 s por plan, y la GPU, entre 0,8 y 6 s en lotes de 16 ([SPEC-002](specs/002-factibilidad.md#7-resultados)). El solver de referencia pasa de T-008 a T-024.
 - **Fecha:** 2026-12-21. **Estado:** aceptada.
 
 ### ADR-007

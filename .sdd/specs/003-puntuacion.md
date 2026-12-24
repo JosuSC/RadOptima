@@ -79,8 +79,8 @@ Función pura en `domain`, sin dependencias de PortPy.
 
 | ID | Tarea | Responsable |
 |---|---|---|
-| T-008 | Implementar el evaluador y sus tests | Sin asignar |
-| T-015 | Fijar ε en `S`; se propone 0,1 puntos | Sin asignar |
+| T-008 | Implementar el evaluador y sus tests | Jery |
+| T-025 | Comprobar ε en `S`; se propone 0,1 puntos | Jery |
 
 ## 8. Riesgos
 
