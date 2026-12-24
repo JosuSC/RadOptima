@@ -8,7 +8,8 @@ no usamos. Para eso lee el HDF5 remoto por trozos, así que la suma de comprobac
 del archivo entero, no se puede comprobar: se verifican los tamaños.
 
 Uso: uv run python scripts/t004_download.py [paciente …]
-Sin pacientes, baja los tres de la prueba y el paquete de TROTS.
+Sin pacientes, baja los tres de la prueba y el paquete de TROTS. No se deben ejecutar dos a la vez
+sobre los mismos pacientes.
 """
 
 from __future__ import annotations
@@ -72,8 +73,8 @@ def get_json(url: str):
 def list_portpy(patients: Sequence[str]) -> list[RemoteFile]:
     """Lista los archivos de cada paciente.
 
-    Incluye solo las matrices de los haces del planificador y omite los cortes de TC en DICOM,
-    que son cientos de archivos y ya vienen en formato HDF5.
+    Incluye solo las matrices de los haces del planificador. Omite los cortes de TC en DICOM, que
+    son cientos de archivos y ya vienen en HDF5, y el plan VMAT, una técnica que no estudiamos.
     """
     api = f"https://huggingface.co/api/datasets/{HF_REPO}/tree/{HF_REVISION}/data"
     base = f"https://huggingface.co/datasets/{HF_REPO}/resolve/{HF_REVISION}"
@@ -86,7 +87,8 @@ def list_portpy(patients: Sequence[str]) -> list[RemoteFile]:
             name = entry["path"].rsplit("/", 1)[-1]
             is_matrix = "/Beams/" in entry["path"] and name.endswith("_Data.h5")
             is_ct_slice = "/DicomFiles/" in entry["path"] and name.startswith("CT.")
-            if entry["type"] != "file" or is_ct_slice or (is_matrix and name not in wanted):
+            unused = is_ct_slice or "vmat" in name.lower() or (is_matrix and name not in wanted)
+            if entry["type"] != "file" or unused:
                 continue
             lfs = entry.get("lfs")
             files.append(
@@ -138,7 +140,10 @@ def fetch(remote: RemoteFile) -> dict:
         attempt = 0
         while attempt < RETRIES:
             done = partial.stat().st_size if partial.exists() else 0
-            if done >= remote.size:
+            if done > remote.size:  # estropeado: dos descargas escribieron a la vez
+                partial.unlink()
+                done = 0
+            if done == remote.size:
                 break
             headers = dict(USER_AGENT)
             if done:
