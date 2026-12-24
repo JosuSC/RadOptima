@@ -51,7 +51,7 @@ class DoseProblem:
         self.over = np.zeros(voxels, np.float32)
         self.under = np.zeros(voxels, np.float32)
         self.target = np.zeros(voxels, np.float32)
-        self.smooth = []
+        self.smooth, self.terms = [], []
         present = opt.my_plan.structures.get_structures()
         for term in template["objective_functions"]:
             if term["type"] == "smoothness-quadratic":
@@ -69,6 +69,7 @@ class DoseProblem:
             weight = term["weight"] / len(index)
             if term["type"] == "quadratic":
                 self.quadratic[index] += weight
+                self.terms.append((term["structure_name"], index, weight))
                 continue
             key = opt.matching_keys(term, "dose")
             self.target[index] = opt.dose_to_gy(key, term[key]) / self.fractions
@@ -146,9 +147,9 @@ class DoseProblem:
         return value, gradient
 
 
-def count_criteria(plan, solution, criteria) -> tuple[int, int]:
-    """Cuenta los criterios con límite que se cumplen, sobre la matriz original."""
-    met = total = 0
+def criteria_ratios(plan, solution, criteria) -> dict[str, float]:
+    """Valor de cada criterio clínico dividido por su límite: 1 o menos significa cumplido."""
+    ratios = {}
     present = plan.structures.get_structures()
     prescription = plan.get_prescription()
     fractions = criteria.get_num_of_fractions()
@@ -177,9 +178,9 @@ def count_criteria(plan, solution, criteria) -> tuple[int, int]:
                 value = evaluate.get_dose(solution, name, volume) * fractions
         else:
             continue
-        total += 1
-        met += value <= limit * 1.001
-    return met, total
+        detail = "/".join(str(v) for k, v in parameters.items() if k != "structure_name")
+        ratios[" ".join([name, item["type"], detail]).strip()] = float(value) / limit
+    return ratios
 
 
 def expand_cropped(self, struct_name=None, margin_mm=None, new_struct_name=None, **options):
@@ -336,7 +337,7 @@ def evaluate(plan, criteria, problem: DoseProblem, x: np.ndarray, reduced) -> di
         solution = reduced.sol_change_inf_matrix(solution, inf_matrix=plan.inf_matrix)
     dose = plan.inf_matrix.A @ solution["optimal_intensity"]  # Gy por fracción
     solution["dose_1d"] = dose
-    met, total = count_criteria(plan, solution, criteria)
+    ratios = criteria_ratios(plan, solution, criteria)
     to_percent = 100 * problem.fractions / plan.get_prescription()
     tumor = dose[plan.inf_matrix.get_opt_voxels_idx("PTV")]
     optimized = problem.A @ x.astype(np.float32)
@@ -348,7 +349,7 @@ def evaluate(plan, criteria, problem: DoseProblem, x: np.ndarray, reduced) -> di
         "mean_excess_gy": round(float(mean_excess.max(initial=-np.inf)) * problem.fractions, 2),
         "ptv_d95_pct": round(to_percent * float(pp.Evaluation.get_dose(solution, "PTV", 95)), 1),
         "ptv_dmax_pct": round(to_percent * float(tumor.max()), 1),
-        "criteria_met": f"{met}/{total}",
+        "criteria_met": f"{sum(r <= 1.001 for r in ratios.values())}/{len(ratios)}",
     }
 
 
@@ -401,8 +402,13 @@ def dump(problem: DoseProblem, x: np.ndarray, patient: str) -> None:
     smooth = sum(
         weight * (transposed @ operator) for operator, transposed, weight in problem.smooth
     )
+    term_rows = np.zeros((len(problem.terms), problem.A.shape[0]), np.float32)
+    for row, (_, index, weight) in zip(term_rows, problem.terms, strict=True):
+        row[index] = weight
     np.savez(
         target,
+        term_names=np.array([name for name, _, _ in problem.terms]),
+        term_rows=term_rows,
         **matrix,
         **{name: getattr(problem, name) for name in names},
         smooth=smooth.toarray().astype(np.float32),

@@ -66,7 +66,7 @@ El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
 | ID | Requisito |
 |---|---|
 | RNF-01 | **Reproducibilidad:** con la misma configuración, semilla y commit se obtienen los mismos resultados, salvo el no determinismo documentado del solver. |
-| RNF-02 | **Rendimiento:** el tiempo por reoptimización debe permitir entrenar en el hardware del equipo. El objetivo concreto se fija tras la prueba de factibilidad (T-004). |
+| RNF-02 | **Rendimiento:** el tiempo por reoptimización debe permitir entrenar en el hardware del equipo. Objetivo: 14 s o menos por plan a resolución completa, lo que permite 60 pacientes con 100 evaluaciones en 24 h. En T-004 se midieron entre 0,8 y 6 s, en lotes de 16 y con una RTX 3050. |
 | RNF-03 | **Portabilidad:** funciona en Windows y Linux con un entorno de Python declarado. |
 | RNF-04 | **Calidad:** tests de los contratos, lint sin errores y CI en verde antes de integrar. |
 | RNF-05 | **Licencias:** no se redistribuye ningún dato y se cumple la licencia de cada dataset. |
@@ -87,11 +87,13 @@ Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se 
 
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
-| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Solver rápido con *warm start* ([ADR-006](09-decisiones.md#adr-006)), casos submuestreados por el pipeline de datos, entornos en paralelo ([ADR-008](09-decisiones.md#adr-008)) y un límite de reoptimizaciones por paciente en la búsqueda |
-| R-02 | Descargas grandes (entre 1,4 y 3,5 GB por paciente en los cuatro de PortPy que comprobamos) | Medio | Empezar con subconjuntos y medir en la prueba de factibilidad |
+| R-01 | Cada paso del agente exige una reoptimización, que tarda minutos en un portátil | Alto | Solver rápido por lotes en GPU ([ADR-006](09-decisiones.md#adr-006)), que baja a entre 0,8 y 6 s por plan ([SPEC-002](specs/002-factibilidad.md#71-tiempo-por-plan-a-resolución-completa)), y un límite de reoptimizaciones por paciente en la búsqueda. Agrupar vóxeles queda descartado para los resultados finales |
+| R-02 | Descargas grandes (entre 1,4 y 3,5 GB por paciente en los cuatro de PortPy que comprobamos) y red lenta | Medio | Bajar solo la matriz dispersa de cada haz: entre 0,2 y 0,4 GB por paciente ([SPEC-002](specs/002-factibilidad.md#74-datos)) |
 | R-03 | Los pesos no son identificables: muchos θ producen el mismo plan | Medio | Evaluar en el espacio de dosis y DVH, no por el error en los pesos |
 | R-04 | Los planes de fluencia no son entregables sin secuenciar el MLC | Medio | Declararlo como limitación y medir la complejidad de la fluencia |
 | R-05 | Licencias no comerciales o de acceso controlado | Medio | Solo uso académico y sin redistribución (ver [04-datos.md](04-datos.md)) |
 | R-06 | Fuentes inaccesibles desde nuestra red (TCIA no respondió en las pruebas del 2026-12-20) | Medio | Priorizar datasets alojados en Hugging Face, Zenodo o GitHub |
 | R-07 | Las etiquetas de imitación provienen de una búsqueda automática, no de planificadores humanos | Bajo | Declararlo de forma explícita al reportar los resultados |
 | R-08 | Plazo de menos de un mes con varias herramientas nuevas para el equipo | Alto | Fases entregables por sí solas, un solo dataset y sin ángulos ([ADR-011](09-decisiones.md#adr-011)) |
+| R-09 | La matriz dispersa subestima la dosis (11,7 puntos de D95 en el paciente medido) | Medio | Comparar siempre planes calculados con la misma matriz y evaluar los del informe final con la completa ([SPEC-002](specs/002-factibilidad.md#76-precio-de-la-matriz-dispersa)) |
+| R-10 | Los pesos cambian poco la puntuación en algunos pacientes | Alto | Medir el margen en más pacientes antes de fijar el sitio, usar una puntuación que no se sature y buscar también umbrales y límites |

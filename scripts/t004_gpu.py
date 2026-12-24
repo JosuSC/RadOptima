@@ -4,7 +4,7 @@ Todos los candidatos comparten la matriz A, así que un lote cuesta poco más qu
 coste de un gradiente y el tiempo de resolver con gradiente proyectado acelerado hasta quedar a un
 0,1 % de la solución que guarda `t004_feasibility.py --dump`. Necesita un Python con PyTorch y CUDA.
 
-Uso: python scripts/t004_gpu.py Prostate_Patient_1 [--check]
+Uso: python scripts/t004_gpu.py Prostate_Patient_1 [--check | --save]
 """
 
 from __future__ import annotations
@@ -27,11 +27,11 @@ CHECK_EVERY = 25
 class BatchProblem:
     """El problema de la plantilla para varios candidatos, uno por columna.
 
-    El primer candidato lleva los pesos de la plantilla. En los demás, los pesos de cada órgano se
-    multiplican por un factor al azar entre 0,3 y 3.
+    El primer candidato lleva los pesos de la plantilla. En los demás, el peso de cada órgano y
+    anillo se multiplica por un factor al azar entre 1/spread y spread.
     """
 
-    def __init__(self, problem: dict, device: str, candidates: int) -> None:
+    def __init__(self, problem: dict, device: str, candidates: int, spread: float = 3) -> None:
         self.device = device
         rows, columns = (int(n) for n in problem["shape"])
         self.A = torch.sparse_csr_tensor(
@@ -48,12 +48,11 @@ class BatchProblem:
             by_column.values(),
             size=(columns, rows),
         )
-        groups = np.unique(problem["quadratic"], return_inverse=True)[1]
-        factors = np.exp(
-            np.random.default_rng(0).uniform(np.log(0.3), np.log(3), (groups.max() + 1, candidates))
-        )
-        factors[:, 0] = 1
-        weights = problem["quadratic"][:, None] * factors[groups]
+        span = np.log(spread)
+        shape = (len(problem["term_names"]), candidates)
+        self.factors = np.exp(np.random.default_rng(0).uniform(-span, span, shape))
+        self.factors[:, 0] = 1
+        weights = problem["term_rows"].T @ self.factors
         self.quadratic = torch.from_numpy(weights.astype(np.float32)).to(device)
         for name in ("over", "under", "target", "limit"):
             setattr(self, name, torch.from_numpy(problem[name]).to(device)[:, None])
@@ -150,6 +149,7 @@ def solve(problem: BatchProblem, reference: float, limit: int = MAX_ITERATIONS) 
         "gap": history[-1][2],
         "history": history[:: max(1, len(history) // 8)],
         "values": best.tolist(),
+        "x": x,
     }
 
 
@@ -161,6 +161,15 @@ def check_batch(data: dict, reference: float) -> None:
     print("distancia al óptimo de cada candidato (%):", np.round(100 * (short / long - 1), 2))
 
 
+def save_candidates(data: dict, reference: float, patient: str) -> None:
+    """Resuelve 64 candidatos con pesos muy distintos y los guarda para `t004_score.py`."""
+    problem = BatchProblem(data, "cuda", 64, spread=10)
+    result = solve(problem, reference, limit=1000)
+    target = ROOT / "data" / "interim" / f"t004_{patient}_candidates.npz"
+    np.savez(target, x=result["x"].cpu().numpy(), factors=problem.factors, names=data["term_names"])
+    print("64 candidatos en", result["seconds"], "s; distancia del primero:", result["gap"])
+
+
 def main() -> None:
     """Mide y guarda el resultado."""
     patient = sys.argv[1]
@@ -168,6 +177,9 @@ def main() -> None:
     reference = float(data["reference"])
     if "--check" in sys.argv:
         check_batch(data, reference)
+        return
+    if "--save" in sys.argv:
+        save_candidates(data, reference, patient)
         return
     record = {"patient": patient, "reference": reference, "gpu": torch.cuda.get_device_name()}
     for device, candidates in (("cpu", 1), ("cuda", 1), ("cuda", 16), ("cuda", 64)):
@@ -177,7 +189,7 @@ def main() -> None:
         if device == "cuda":
             record[f"{name}_solve"] = solve(problem, reference)
         if device == "cuda":
-            del record[f"{name}_solve"]["values"]
+            del record[f"{name}_solve"]["values"], record[f"{name}_solve"]["x"]
         print(name, record[f"{name}_gradient_ms"], record.get(f"{name}_solve", ""), flush=True)
     record["gpu_peak_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
