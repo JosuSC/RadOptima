@@ -7,8 +7,7 @@ paciente. Preparar un paciente tarda minutos, así que la primera llamada lo gua
 
 Una configuración es `solver,beamlets,x,y,z`: el solver y los factores de reducción. Por ejemplo,
 `lbfgs,1,1,1,1` es la resolución completa y `CLARABEL,1,2,2,1` agrupa vóxeles de 2 × 2 × 1.
-`lbfgs@1e8` cambia la penalización por superar un límite de dosis. En `lbfgs`, los límites de dosis
-media no se imponen, solo se evalúan.
+`lbfgs@1e8` cambia la penalización por superar un límite de dosis máxima o media.
 
 Uso: uv run --group feasibility python scripts/t004_feasibility.py Prostate_Patient_1 lbfgs,1,1,1,1
 """
@@ -28,6 +27,7 @@ import numpy as np
 import portpy.photon as pp
 import psutil
 from scipy.optimize import minimize
+from scipy.sparse import csr_matrix
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "raw" / "portpy" / "data"
@@ -56,7 +56,10 @@ class DoseProblem:
         for term in template["objective_functions"]:
             if term["type"] == "smoothness-quadratic":
                 qx, qy, rows, cols = opt.get_smoothness_matrix(matrix.beamlets_dict)
-                self.smooth = [(qx, 0.6 * term["weight"] / cols), (qy, 0.4 * term["weight"] / rows)]
+                weights = (0.6 * term["weight"] / cols, 0.4 * term["weight"] / rows)
+                # PortPy las da densas y de enteros, y así multiplicarlas domina el tiempo.
+                operators = [csr_matrix(operator, dtype=float) for operator in (qx, qy)]
+                self.smooth = [(q, q.T.tocsr(), w) for q, w in zip(operators, weights, strict=True)]
                 continue
             if term["structure_name"] not in present:
                 continue
@@ -72,24 +75,50 @@ class DoseProblem:
             (self.over if term["type"] == "quadratic-overdose" else self.under)[index] += weight
         self.limit = self._max_dose(opt, matrix, template, present)
         self.penalty = penalty / voxels
+        self._mean_dose(opt, matrix, template, present)
+
+    @staticmethod
+    def _constraints(opt, template, present, kind: str) -> list[tuple[str, float]]:
+        """Límites que PortPy impone: los clínicos, salvo los que la plantilla sustituye."""
+        overrides = [c for c in template["constraints"] if c["type"] == kind]
+        replaced = {c["parameters"]["structure_name"] for c in overrides}
+        clinical = [
+            c
+            for c in opt.clinical_criteria.get_criteria()
+            if c["type"] == kind and c["parameters"]["structure_name"] not in replaced
+        ]
+        limits = []
+        for constraint in [*clinical, *overrides]:
+            name = constraint["parameters"]["structure_name"]
+            key = opt.matching_keys(constraint["constraints"], "limit")
+            if key and name in present and name not in ("GTV", "CTV"):
+                limits.append((name, opt.dose_to_gy(key, constraint["constraints"][key])))
+        return limits
 
     def _max_dose(self, opt, matrix, template, present) -> np.ndarray:
         limit = np.full(self.A.shape[0], np.inf, np.float32)
-        overrides = {c["parameters"]["structure_name"]: c for c in template["constraints"]}
-        criteria = [
-            c
-            for c in opt.clinical_criteria.get_criteria()
-            if c["type"] == "max_dose" and c["parameters"]["structure_name"] not in overrides
-        ]
-        for criterion in [*criteria, *overrides.values()]:
-            name = criterion["parameters"]["structure_name"]
-            key = opt.matching_keys(criterion["constraints"], "limit")
-            if not key or name in ("GTV", "CTV") or name not in present:
-                continue
+        for name, dose in self._constraints(opt, template, present, "max_dose"):
             index = matrix.get_opt_voxels_idx(name)
-            dose = opt.dose_to_gy(key, criterion["constraints"][key]) / self.fractions
-            limit[index] = np.minimum(limit[index], dose)
+            limit[index] = np.minimum(limit[index], dose / self.fractions)
         return limit
+
+    def _mean_dose(self, opt, matrix, template, present) -> None:
+        """Una fila por límite de dosis media, con el volumen de cada vóxel como peso."""
+        rows, limits, weights = [], [], []
+        for name, dose in self._constraints(opt, template, present, "mean_dose"):
+            index = matrix.get_opt_voxels_idx(name)
+            if len(index) == 0:
+                continue
+            volume = np.asarray(matrix.get_opt_voxels_volume_cc(name), dtype=np.float32)
+            row = np.zeros(self.A.shape[0], np.float32)
+            row[index] = volume / volume.sum()
+            rows.append(row)
+            inside = matrix.get_fraction_of_vol_in_calc_box(name)
+            limits.append(dose / inside / self.fractions)
+            weights.append(self.penalty * len(index))
+        self.mean_rows = np.array(rows, np.float32).reshape(len(rows), self.A.shape[0])
+        self.mean_limit = np.array(limits, np.float32)
+        self.mean_penalty = np.array(weights, np.float32)
 
     def objective(self, x: np.ndarray, with_penalty: bool = True) -> tuple[float, np.ndarray]:
         """Valor y gradiente del objetivo."""
@@ -104,11 +133,16 @@ class DoseProblem:
             + self.penalty * (excess @ excess)
         )
         slope = 2 * (self.quadratic * dose + self.over * above - self.under * below)
-        gradient = (self.At @ (slope + 2 * self.penalty * excess)).astype(float)
-        for operator, weight in self.smooth:
+        slope += 2 * self.penalty * excess
+        if with_penalty:
+            mean_excess = np.maximum(self.mean_rows @ dose - self.mean_limit, 0)
+            value += float(self.mean_penalty @ mean_excess**2)
+            slope += 2 * (self.mean_penalty * mean_excess) @ self.mean_rows
+        gradient = (self.At @ slope).astype(float)
+        for operator, transposed, weight in self.smooth:
             step = operator @ x
             value += weight * float(step @ step)
-            gradient += 2 * weight * (operator.T @ step)
+            gradient += 2 * weight * (transposed @ step)
         return value, gradient
 
 
@@ -305,10 +339,13 @@ def evaluate(plan, criteria, problem: DoseProblem, x: np.ndarray, reduced) -> di
     met, total = count_criteria(plan, solution, criteria)
     to_percent = 100 * problem.fractions / plan.get_prescription()
     tumor = dose[plan.inf_matrix.get_opt_voxels_idx("PTV")]
-    excess = problem.A @ x.astype(np.float32) - problem.limit
+    optimized = problem.A @ x.astype(np.float32)
+    excess = optimized - problem.limit
+    mean_excess = problem.mean_rows @ optimized - problem.mean_limit
     return {
         "objective": round(problem.objective(x, with_penalty=False)[0], 2),
         "max_excess_gy": round(float(excess.max()) * problem.fractions, 2),
+        "mean_excess_gy": round(float(mean_excess.max(initial=-np.inf)) * problem.fractions, 2),
         "ptv_d95_pct": round(to_percent * float(pp.Evaluation.get_dose(solution, "PTV", 95)), 1),
         "ptv_dmax_pct": round(to_percent * float(tumor.max()), 1),
         "criteria_met": f"{met}/{total}",
@@ -323,12 +360,12 @@ def run(plan, criteria, template, reduced, solver: str, arguments) -> dict:
     begin = time.perf_counter()
     problem = DoseProblem(opt, reduced, template, penalty)
     build_s = time.perf_counter() - begin
-    if arguments.dump:
-        dump(problem, arguments.patient)
     with MemoryPeak() as memory:
         if solver == "lbfgs":
             size = reduced.A.shape[1]
             x, record = solve_lbfgs(problem, np.zeros(size), arguments.iterations)
+            if arguments.dump:
+                dump(problem, x, arguments.patient)
             changed = json.loads(json.dumps(template))
             for term in changed["objective_functions"]:
                 if term.get("structure_name") in ("RECTUM", "BLADDER", "ESOPHAGUS", "HEART"):
@@ -354,13 +391,23 @@ def run(plan, criteria, template, reduced, solver: str, arguments) -> dict:
     }
 
 
-def dump(problem: DoseProblem, patient: str) -> None:
-    """Guarda el problema para medir la GPU con `t004_gpu.py`."""
+def dump(problem: DoseProblem, x: np.ndarray, patient: str) -> None:
+    """Guarda el problema y su solución para medir la GPU con `t004_gpu.py`."""
     target = ROOT / "data" / "interim" / f"t004_{patient}.npz"
     target.parent.mkdir(parents=True, exist_ok=True)
     names = ("quadratic", "over", "under", "target", "limit", "penalty")
+    names += ("mean_rows", "mean_limit", "mean_penalty")
     matrix = {name: getattr(problem.A, name) for name in ("data", "indices", "indptr", "shape")}
-    np.savez(target, **matrix, **{name: getattr(problem, name) for name in names})
+    smooth = sum(
+        weight * (transposed @ operator) for operator, transposed, weight in problem.smooth
+    )
+    np.savez(
+        target,
+        **matrix,
+        **{name: getattr(problem, name) for name in names},
+        smooth=smooth.toarray().astype(np.float32),
+        reference=problem.objective(x)[0],
+    )
 
 
 def main() -> None:
@@ -371,7 +418,9 @@ def main() -> None:
     parser.add_argument("--iterations", type=int, default=300)
     parser.add_argument("--limit", type=float, default=600, help="segundos máximos del solver")
     parser.add_argument("--beams", type=int, nargs="+", help="solo estos haces, para depurar")
-    parser.add_argument("--dump", action="store_true", help="guarda el problema para medir la GPU")
+    parser.add_argument(
+        "--dump", action="store_true", help="guarda el problema de `lbfgs` para la GPU"
+    )
     arguments = parser.parse_args()
 
     silence = io.StringIO()  # PortPy escribe mucho por pantalla
