@@ -231,6 +231,13 @@ Opciones en PortPy:
 
 **En curso (2026-12-24):** Josué pidió medir cuatro pacientes más por sitio antes de elegir, porque tres no bastan. Se sortearon, con semilla 0, del grupo oficial de entrenamiento: pulmón 13, 69, 121 y 130; próstata 54, 65, 68 y 103 ([SPEC-002](specs/002-factibilidad.md#77-respuestas-y-recomendaciones)).
 
+**Contornos disponibles** en los pacientes de entrenamiento oficiales (sin contorno, ese órgano no se puede proteger ni puntuar):
+
+| | Pulmón | Próstata |
+|---|---|---|
+| Pacientes con todos los órganos del protocolo | 79 de 159 | 94 de 103 |
+| Lo que más falta | Corazón (en 80) y esófago (en 20) | Algún fémur (en 7 como mucho) y recto (en 2) |
+
 ### D5
 
 **Recursos y plazo:** resuelta en [ADR-011](#adr-011). La entrega será entre el 18 y el 23 de enero de 2027; falta el día exacto.
