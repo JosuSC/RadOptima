@@ -182,7 +182,7 @@ sequenceDiagram
 
 | Aspecto | Decisión |
 |---|---|
-| Configuración | Hydra con los grupos `dataset/`, `model/`, `train/`, `uncertainty/` y `experiment/`, y *multirun* para semillas y barridos. Nada fijo en el código |
+| Configuración | Hydra con los grupos `dataset/`, `model/`, `train/`, `uncertainty/`, `perturbation/` y `experiment/`, y *multirun* para semillas y barridos. Nada fijo en el código |
 | Registro de experimentos | MLflow local: la configuración como parámetros, el commit como etiqueta, métricas globales y por paciente, y artefactos ([ADR-004](09-decisiones.md#adr-004)) |
 | Semillas | `seed_everything` fija las de Python, NumPy y PyTorch al empezar cada ejecución. Las máscaras de MC Dropout y los remuestreos del bagging dependen de la semilla |
 | No determinismo | En GPU se documenta qué operaciones no son deterministas y cuánto varían los resultados |

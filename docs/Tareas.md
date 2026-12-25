@@ -26,13 +26,13 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | en revisión | T-004 | Especificación del proyecto: revisarla entre todos en el [pull request](https://github.com/JosuSC/RadOptima/pull/5) y fusionarla. **Hasta que esté en `main`, nadie más empieza a programar** | — | Ronald; la revisan todos | [`.sdd/`](../.sdd/README.md) |
 | hecha | T-005 | Decidir los ejes, los métodos, dónde se entrena y el calendario | — | Ronald | [Decisiones](../.sdd/09-decisiones.md) |
 | pendiente | T-006 | Añadir PyTorch y las demás librerías (pandas, scikit-learn, Matplotlib). En la CI y en los equipos sin GPU, la versión de CPU | T-004 | Por asignar | [Stack](../.sdd/02-arquitectura.md#13-stack) |
-| en curso | T-007 | Tipos de datos compartidos: `PatientSample` y `DosePrediction`, con su guardado en disco, y un paciente sintético para los tests | T-004 | Ronald | [SPEC-002](../.sdd/specs/002-tipos-compartidos.md), [C1](../.sdd/03-contratos.md#c1-patientsample), [C3](../.sdd/03-contratos.md#c3-doseprediction) |
+| hecha | T-007 | Tipos de datos compartidos: `PatientSample` y `DosePrediction`, con su guardado en disco, y un paciente sintético para los tests | T-004 | Ronald | [SPEC-002](../.sdd/specs/002-tipos-compartidos.md), [C1](../.sdd/03-contratos.md#c1-patientsample), [C3](../.sdd/03-contratos.md#c3-doseprediction) |
 
 ## Fase 1: datos (28 al 31 de diciembre)
 
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
-| en curso | T-008 | Descargar OpenKBP (536 MB) y comprobar que están los 340 pacientes, con `uv run radoptima fetch`. **Se puede hacer ya** | — | Ronald, y quien necesite los datos | [Datos](../.sdd/04-datos.md) |
+| hecha | T-008 | Descargar OpenKBP (536 MB) y comprobar que están los 340 pacientes, con `uv run radoptima fetch` | — | Ronald, y quien necesite los datos | [Datos](../.sdd/04-datos.md) |
 | pendiente | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras | T-006, T-007, T-008 | Por asignar | Guía §2.2 |
 | pendiente | T-010 | Tensor de entrada, normalización y aumento de datos (al voltear se intercambian las parótidas) | T-006, T-007 | Por asignar | [C2](../.sdd/03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red), guía §2.2 |
 | pendiente | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Por asignar | Guía §2.2 |
@@ -56,7 +56,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | pendiente | T-019 | Programar TTA: volteo, rotaciones y traslaciones pequeñas, deshechas en la salida | T-010, T-014 | Por asignar | [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.3 |
 | pendiente | T-020 | Programar la combinación de las redes del ensemble | T-007, T-014 | Por asignar | [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.2 |
 | pendiente | T-021 | 🖥️ Entrenar las redes del ensemble, todas con el mismo commit y la misma configuración: solo cambia la semilla | T-016; en Kaggle, también T-017 | **Ronald**, y quien entrene en Kaggle | Guía §4.1.2 |
-| pendiente | T-022 | Programar las perturbaciones para las pruebas fuera de distribución: ruido en la TC, borrar un órgano y desplazar un PTV | T-007 | Por asignar | Guía §4.2.3 |
+| hecha | T-022 | Programar las perturbaciones para las pruebas fuera de distribución: ruido en la TC, borrar órganos y desplazar los PTV | T-007 | Ronald | [SPEC-003](../.sdd/specs/003-perturbaciones.md), guía §4.2.3 |
 | pendiente | T-023 | Métricas de calidad de la incertidumbre: Spearman, cobertura, curvas de rechazo y AUROC | T-006, T-007 | Por asignar | [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.2 |
 | pendiente | T-024 | Programar la recalibración: escalado de `σ` y predicción conformal | T-023 | Por asignar | [C5](../.sdd/03-contratos.md#c5-recalibrator), guía §4.2.1 |
 | pendiente | T-025 | 🖥️ Generar y compartir las predicciones de validación con los tres métodos, también con perturbaciones. Las de MC Dropout y TTA se pueden adelantar sin esperar al ensemble (T-021) | T-016, T-018, T-019, T-020, T-021, T-022 | **Ronald** | Guía §4.1.4 |

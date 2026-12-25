@@ -41,4 +41,4 @@ Toda funcionalidad pasa por este ciclo:
 
 - Los cambios en `.sdd/` siguen el mismo flujo que el código: rama propia y pull request.
 - Las decisiones importantes se registran como ADR en [09-decisiones.md](09-decisiones.md). Un ADR no se borra: se reemplaza por uno nuevo.
-- Las specs se numeran en orden de creación y los números no se reutilizan: la siguiente es `specs/002-…` (por ejemplo, `specs/002-carga-openkbp.md`).
+- Las specs se numeran en orden de creación y los números no se reutilizan: por ejemplo, `specs/002-tipos-compartidos.md`.
