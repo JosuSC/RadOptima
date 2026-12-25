@@ -1,0 +1,526 @@
+\input{preamble}
+
+\title{\large Proyecto de Machine Learning\\[6pt]
+\LARGE Optimización de la Planificación de Radioterapia\\[8pt]
+\Large Estado del Arte}
+\author{Ronald Cabrera Martínez\\
+Alex Moreno Rodríguez\\
+Josué Javier Senarega Claro\\
+Jery Rodríguez Fernández\\[12pt]
+\textbf{Equipo \# 8}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent La planificación de un tratamiento de radioterapia de intensidad modulada exige
+resolver, para cada paciente, un problema de optimización multiobjetivo de gran escala cuyos
+parámetros se ajustan hoy en gran medida por ensayo y error. Este documento revisa el estado del
+arte de las técnicas que buscan automatizar y mejorar ese proceso, con énfasis en el aprendizaje
+automático. Primero se formaliza el problema y se describen las líneas base clásicas
+(optimización inversa, optimización robusta, optimización multicriterio y planificación basada en
+conocimiento). Después se organiza la literatura de aprendizaje automático por tarea: predicción
+de dosis 3D, conversión de la dosis predicha en un plan entregable, aprendizaje por refuerzo,
+integración de redes neuronales con optimizadores matemáticos y agentes basados en modelos de
+lenguaje. Se describen los conjuntos de datos públicos y las métricas de evaluación, se comparan
+los trabajos más relevantes y se discuten sus limitaciones. Finalmente, se identifican las brechas
+abiertas y las oportunidades que orientan el proyecto del equipo.
+\end{abstract}
+
+%=====================================================================
+\section{Introducción}
+%=====================================================================
+
+\subsection{Contexto clínico}
+La radioterapia utiliza haces de radiación ionizante para destruir células tumorales y es uno de
+los pilares del tratamiento del cáncer. Su eficacia se basa en que el daño al ADN que produce la
+radiación es menos reparable en el tejido tumoral que en el tejido sano, de modo que, al fraccionar
+la dosis, se obtiene una ventaja terapéutica. Sin embargo, el haz atraviesa inevitablemente tejidos
+sanos; por ello, el objetivo de toda planificación es \emph{concentrar} la dosis prescrita en el
+volumen blanco y, al mismo tiempo, mantener la dosis en los órganos de riesgo (OAR, por sus
+siglas en inglés: médula espinal, parótidas, recto, vejiga, pulmón, etc.) por debajo de sus
+límites de tolerancia.
+
+Las técnicas modernas de radioterapia externa con fotones, como la radioterapia de intensidad
+modulada (IMRT) y la terapia volumétrica en arco (VMAT), y la terapia con protones de intensidad
+modulada (IMPT), modulan la intensidad de cada haz mediante un colimador multiláminas (MLC) o el
+barrido de haces finos (\emph{pencil beam scanning}). Esto da lugar a miles de variables de
+decisión por paciente, lo que hace imposible diseñar el plan a mano y obliga a calcularlo mediante
+\emph{planificación inversa}: el planificador especifica objetivos de dosis y un optimizador
+calcula las intensidades o los parámetros de la máquina que mejor los satisfacen
+\cite{bortfeld2006}.
+
+\subsection{Por qué la planificación sigue siendo un problema abierto}
+Aunque el optimizador es automático, la formulación del problema no lo es. El planificador debe
+elegir qué objetivos incluir, con qué pesos y prioridades, y modificarlos iterativamente hasta que
+el médico aprueba el plan. Este ciclo de ensayo y error puede tardar horas o días por paciente,
+y su resultado depende de la experiencia de quien planifica, lo que produce una variabilidad
+considerable de calidad entre planificadores y centros \cite{moore2011,ge2019}. Además, no existe un
+plan ``óptimo'' único: el problema es intrínsecamente multicriterio, y el compromiso entre
+cobertura del tumor y protección de cada órgano es una decisión clínica \cite{breedveld2019}.
+
+Estas características (alto costo humano, variabilidad, gran volumen de planes históricos
+almacenados y un criterio de calidad medible) hacen de la planificación un candidato natural para
+el aprendizaje automático. La pregunta que guía esta revisión es: \emph{¿qué técnicas existen
+para automatizar u optimizar la planificación de radioterapia, en particular las basadas en
+aprendizaje automático, qué resultados han alcanzado, con qué datos y métricas se evalúan, y qué
+problemas siguen abiertos?}
+
+\subsection{Organización del documento}
+La Sección~\ref{sec:problema} formaliza el problema. La Sección~\ref{sec:metodologia} describe
+cómo se realizó la búsqueda bibliográfica. La Sección~\ref{sec:clasicos} resume los enfoques
+clásicos que sirven de línea base. La Sección~\ref{sec:ml} presenta, organizada por tarea, la
+literatura de aprendizaje automático. La Sección~\ref{sec:datos} describe los conjuntos de datos y
+las métricas de evaluación. La Sección~\ref{sec:comparacion} compara los trabajos clave. Las
+Secciones~\ref{sec:critica} y~\ref{sec:brechas} discuten limitaciones, brechas y oportunidades
+para el proyecto, y la Sección~\ref{sec:conclusiones} concluye.
+
+%=====================================================================
+\section{Formulación del problema}\label{sec:problema}
+%=====================================================================
+
+\subsection{Terminología básica}
+\begin{itemize}
+  \item \textbf{GTV, CTV y PTV.} El volumen tumoral macroscópico (GTV) se amplía al volumen blanco
+  clínico (CTV), que incluye la enfermedad microscópica. Tradicionalmente el CTV se expande a su
+  vez con un margen geométrico al volumen blanco de planificación (PTV) para absorber errores de
+  posicionamiento y movimiento \cite{unkelbach2018}.
+  \item \textbf{OAR.} Órganos de riesgo cuya dosis debe limitarse.
+  \item \textbf{Histograma dosis-volumen (DVH).} Curva que indica, para cada estructura, qué
+  fracción de su volumen recibe al menos una dosis dada. De él se derivan las métricas clínicas:
+  $D_{x\%}$ (dosis mínima que recibe el $x\%$ del volumen más irradiado), $V_{y\,\mathrm{Gy}}$
+  (fracción de volumen que recibe al menos $y$ Gy), dosis media y dosis máxima.
+  \item \textbf{Mapa de fluencia, MLC y unidades de monitor (MU).} La fluencia describe la
+  intensidad del haz en cada punto de su sección; el MLC y las MU son los parámetros físicos que la
+  producen. Un plan es \emph{entregable} sólo si puede ser realizado por la máquina.
+\end{itemize}
+
+\subsection{Planificación inversa como problema de optimización}
+Si se discretiza el paciente en vóxeles y cada haz en pequeños elementos (\emph{beamlets}) con
+intensidades $x \in \mathbb{R}^n_{\geq 0}$, la dosis en los vóxeles es, con buena aproximación,
+lineal en las intensidades: $d = A x$, donde $A$ es la matriz de influencia calculada por el motor
+de dosis. La formulación más común es la suma ponderada de objetivos:
+\begin{equation}
+  \min_{x \geq 0} \; \sum_{k} w_k \, f_k(Ax)
+  \quad \text{s.\,a.} \quad g_j(Ax) \leq 0, \label{eq:fmo}
+\end{equation}
+donde cada $f_k$ penaliza, por ejemplo, la desviación cuadrática respecto a la dosis prescrita en
+el blanco o el exceso de dosis en un OAR, y las $g_j$ son restricciones duras. Las restricciones
+dosis-volumen (``no más del 20\% del pulmón por encima de 20 Gy'') son no convexas, y en VMAT la
+optimización directa de los parámetros de la máquina también lo es \cite{breedveld2019}.
+
+Dos observaciones de este modelo explican el resto de la revisión. Primero, resolver
+\eqref{eq:fmo} con pesos fijos es un problema relativamente bien resuelto; lo difícil es elegir
+los $w_k$ y los niveles de dosis adecuados para \emph{cada} paciente, y eso es precisamente lo
+que el planificador hace por ensayo y error. Segundo, existen al menos tres puntos donde puede
+intervenir el aprendizaje automático: (i) \emph{predecir} qué dosis es alcanzable para la
+anatomía del paciente; (ii) \emph{decidir} los parámetros del optimizador (pesos, objetivos,
+ángulos) imitando o superando al planificador; y (iii) \emph{sustituir o acelerar} el propio
+optimizador, generando directamente fluencias o parámetros de la máquina.
+
+%=====================================================================
+\section{Metodología de la revisión}\label{sec:metodologia}
+%=====================================================================
+La búsqueda se realizó en PubMed, Google Scholar, arXiv e IEEE Xplore, y se complementó con las
+páginas de los desafíos de la AAPM (OpenKBP y GDP-HMM). Se combinaron los términos
+\emph{radiotherapy / radiation therapy treatment planning}, \emph{automated planning},
+\emph{knowledge-based planning}, \emph{dose prediction}, \emph{deep learning},
+\emph{reinforcement learning}, \emph{machine parameter optimization}, \emph{robust optimization},
+\emph{multicriteria optimization} y \emph{large language model}.
+
+Se incluyeron (a) artículos fundacionales o revisiones ampliamente citadas que definen el problema
+y las líneas base (2006--2021), y (b) trabajos originales recientes (2019--2026) publicados en
+revistas o congresos con revisión por pares del área (\emph{Medical Physics}, \emph{Physics in
+Medicine \& Biology}, \emph{Int.\ J.\ Radiat.\ Oncol.\ Biol.\ Phys.}, \emph{Radiotherapy and
+Oncology}, MICCAI, entre otros). Los preprints se incluyeron sólo cuando representan una línea sin
+equivalente publicado y se señalan como tales. Se excluyeron trabajos centrados exclusivamente en
+segmentación automática, dosimetría o control de calidad de máquina, salvo como contexto. Cada
+referencia se verificó contra su DOI y su resumen publicado.
+
+%=====================================================================
+\section{Enfoques clásicos (líneas base)}\label{sec:clasicos}
+%=====================================================================
+
+\subsection{Optimización inversa y manejo de incertidumbres}
+La IMRT se consolidó con la optimización de mapas de fluencia mediante funciones objetivo
+cuadráticas y métodos de gradiente, seguida de un paso de secuenciación que convierte la fluencia
+en posiciones del MLC \cite{bortfeld2006}. El manejo clásico de la incertidumbre geométrica
+consiste en irradiar el PTV, lo que es simple pero puede sobredosificar tejido sano o resultar
+insuficiente cuando la incertidumbre no es bien representada por un margen, especialmente en
+protones \cite{unkelbach2018}. La \emph{optimización robusta} incorpora los escenarios de error
+directamente en la función objetivo; su versión \emph{minimax} optimiza el peor escenario y tiende
+a producir planes conservadores \cite{unkelbach2018}.
+
+Trabajos recientes buscan reducir ese conservadurismo. El modelo \emph{Cheap-Minimax}, probado en 20
+casos de próstata y mama, redujo en próstata el $V_{40\,\mathrm{Gy}}$ del recto en un 20\% y el
+$V_{60\,\mathrm{Gy}}$ de la vejiga en un 10\% respecto al minimax, con robustez comparable a la del
+enfoque PTV, y en mama mejoró la robustez un 23,7\% frente al PTV \cite{sevilla2025cheap}. Otro
+modelo representa la incertidumbre mediante intervalos y ajusta el compromiso entre calidad nominal
+y robustez con un parámetro $\theta$; en próstata aumentó la cobertura un 5,8\% y redujo la dosis
+vesical un 4,2\% respecto al PTV, mientras que el minimax ganaba más cobertura a costa de un
+23,2\% más de dosis en vejiga \cite{sevilla2025interval}. Ambos son métodos de optimización
+matemática, no de aprendizaje, pero definen el estándar de calidad y robustez que un método basado
+en datos debería igualar.
+
+\subsection{Optimización multicriterio}
+Para evitar el ajuste manual de pesos, la optimización multicriterio (MCO) calcula un conjunto de
+planes Pareto-óptimos y permite al clínico navegar los compromisos en tiempo real. En un estudio
+comparativo, la planificación con MCO redujo el tiempo medio de planificación de 135 a 12 minutos
+y produjo planes preferidos por los médicos \cite{craft2012}. Una alternativa totalmente
+automática son los métodos lexicográficos o por prioridades, que optimizan los objetivos en un
+orden clínico predefinido; ambas familias se revisan en \cite{breedveld2019}. Su limitación es que
+codifican el conocimiento del planificador mediante reglas o protocolos fijos y no aprenden de los
+planes previos.
+
+\subsection{Planificación basada en conocimiento (KBP)}
+La KBP usa la base de datos de planes aprobados de una institución para predecir, a partir de la
+anatomía de un nuevo paciente, qué dosis es alcanzable. Los primeros modelos relacionaban
+características geométricas (por ejemplo, la fracción de cada OAR que se solapa con el PTV o la
+distancia de cada vóxel al blanco) con el DVH alcanzable \cite{moore2011,appenzoller2012}. Estas
+predicciones se usan para fijar automáticamente los objetivos del optimizador o como control de
+calidad, y están disponibles en sistemas comerciales. La revisión de Ge y Wu identificó 73 estudios
+de KBP entre 2011 y 2018, la gran mayoría con calidad comparable o superior a la manual y menor
+variabilidad \cite{ge2019}. Su principal limitación es que predicen descriptores de baja
+dimensión (DVH o puntos del DVH) y no la distribución espacial completa de la dosis.
+
+%=====================================================================
+\section{Enfoques basados en aprendizaje automático}\label{sec:ml}
+%=====================================================================
+
+La Figura~\ref{fig:taxonomia} resume las distintas formas en que el aprendizaje automático entra en el
+flujo de planificación. Esta taxonomía, organizada por \emph{tarea} y no por algoritmo, se usa en
+el resto de la sección.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=6mm and 8mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=9mm, text width=27mm, fill=#1},
+  box/.default=white,
+  arr/.style={-{Latex[length=2mm]}, thick},
+  lab/.style={font=\scriptsize\itshape, align=center}
+]
+\node[box=gray!10] (in) {TC + contornos\\(PTV, OAR)\\+ prescripción};
+\node[box=blue!8, right=of in] (pred) {\textbf{A. Predicción}\\de dosis 3D / DVH};
+\node[box=blue!8, right=of pred] (mim) {\textbf{B. Conversión}\\a plan entregable\\(\emph{dose mimicking})};
+\node[box=gray!10, right=of mim] (plan) {Plan entregable\\(MLC, MU)};
+\node[box=orange!12, text width=40mm] (rl) at ($(pred.south)+(-8mm,-17mm)$) {\textbf{C. Agente de decisión}\\RL o LLM que ajusta pesos,\\objetivos o ángulos del TPS};
+\node[box=green!10, text width=40mm] (opt) at ($(mim.south)+(12mm,-17mm)$) {\textbf{D. Optimización directa}\\RL / red que genera fluencia\\o parámetros de máquina};
+\draw[arr] (in) -- (pred);
+\draw[arr] (pred) -- (mim);
+\draw[arr] (mim) -- (plan);
+\draw[arr] (in.south) |- (rl.west);
+\draw[arr] (rl.east) -- node[lab, above]{TPS} (opt.west);
+\draw[arr] (opt.east) -| (plan.south);
+\end{tikzpicture}
+\caption{Puntos de entrada del aprendizaje automático en la planificación. La ruta superior
+(A$\rightarrow$B) es la planificación basada en conocimiento moderna; la ruta inferior agrupa los
+agentes que operan el sistema de planificación (C) y los métodos que generan directamente el plan
+(D).}
+\label{fig:taxonomia}
+\end{figure}
+
+\subsection{A. Predicción de dosis 3D}
+La predicción voxel a voxel de la distribución de dosis es la tarea más estudiada, porque convierte
+la planificación en un problema de traducción de imagen a imagen: la entrada es la TC con las
+máscaras de las estructuras y la salida es un volumen de dosis.
+
+\paragraph{Redes convolucionales tipo U-Net.} Nguyen \emph{et al.}\ adaptaron una U-Net para
+predecir la dosis de IMRT en próstata a partir de los contornos, con un coeficiente de Dice medio de
+0,91 entre isodosis predichas y reales y errores en dosis media y máxima por debajo del 5\% de la
+prescripción \cite{nguyen2019}. Fan \emph{et al.}\ entrenaron una red residual con 270 casos de
+cabeza y cuello y usaron la dosis predicha como objetivo de optimización voxel a voxel, sin
+diferencias significativas en la mayoría de los índices del DVH \cite{fan2019}. Desde entonces la
+U-Net 3D, con variantes densas, dilatadas o con mecanismos de atención, se ha convertido en la
+arquitectura de referencia; por ejemplo, la U-Net 3D densa y dilatada de Gronberg \emph{et al.}\
+obtuvo el segundo lugar del desafío OpenKBP \cite{gronberg2021}.
+Variantes posteriores han extendido el enfoque a otras técnicas y sitios: por ejemplo, la
+predicción de dosis Monte Carlo para CyberKnife en pulmón, donde codificar la configuración
+variable de haces como entrada mejoró la exactitud \cite{miao2024}, o una U-Net 2.5D usada como
+motor de KBP para generar automáticamente planes VMAT de próstata y mama a partir de 72 y 66 planes
+manuales, respectivamente \cite{oppitz2025}.
+
+\paragraph{Modelos generativos.} Las pérdidas $L_1$/$L_2$ tienden a producir dosis excesivamente
+suavizadas. Las redes generativas adversarias (GAN) se introdujeron para obtener predicciones más
+realistas: en orofaringe, un GAN 3D seguido de optimización produjo planes que cumplían cerca del 77\%
+de los criterios clínicos, más que los propios planes clínicos de referencia (en torno a dos
+tercios) \cite{babier2020gan}.
+Más recientemente, DiffDP aplicó modelos de difusión a la predicción de dosis en recto,
+precisamente para reducir el sobre-suavizado \cite{feng2023diffdp}.
+
+\paragraph{Transformers y modelos generalizables.} TrDosePred, basado en \emph{transformers} con
+atención local, alcanzó en OpenKBP un \emph{dose score} de 2,426 Gy, comparable a los mejores métodos
+convolucionales \cite{hu2023trdosepred}. La tendencia más reciente es entrenar un único modelo para
+varios sitios anatómicos, técnicas y prescripciones: con los 3\,234 planes del conjunto GDP-HMM
+(cabeza y cuello y pulmón, IMRT y VMAT), un modelo basado en MedNeXt con priores físicos predijo la
+dosis con errores medianos dentro de 2 puntos porcentuales en las métricas del DVH evaluadas
+\cite{xiong2026}.
+
+Las revisiones específicas de predicción de dosis \cite{kui2024} coinciden en que la exactitud ya
+es alta en conjuntos de un solo centro, y en que los problemas abiertos son la generalización,
+la incertidumbre de la predicción y la conexión con un plan realmente entregable.
+
+\subsection{B. De la dosis predicha al plan entregable}
+Una dosis predicha no es un plan: puede no ser físicamente realizable por la máquina. El paso
+siguiente, conocido como \emph{dose mimicking}, consiste en optimizar los parámetros reales para
+reproducir la dosis predicha \cite{fan2019,babier2020gan}. El estudio OpenKBP-Opt evaluó 76
+combinaciones de predicción y optimización sobre datos abiertos y mostró que la calidad final del
+plan depende tanto del modelo de optimización como de la exactitud de la predicción
+\cite{babier2022opt}; es decir, un mejor \emph{dose score} no garantiza un mejor plan.
+Trabajos recientes en cáncer de cuello uterino ilustran el estado actual de esta ruta. Huang
+\emph{et al.}\ convirtieron la dosis predicha por una U-Net residual en ``anillos de dosis'' que se
+optimizan en dos sistemas comerciales, obteniendo planes VMAT e IMRT entregables con cobertura del
+PTV superior al 96,5\% \cite{huang2025}. Ning \emph{et al.}, con 458 pacientes, usaron una red en
+cascada de dos etapas (dosis gruesa y refinamiento) y redujeron entre un 2\% y un 35\% las
+métricas de vejiga, recto, intestino delgado y médula frente a los planes manuales ($p<0{,}05$),
+con tasa gamma de 98,1\% frente a 97,9\%, aunque a costa de mayor dosis en las cabezas
+femorales \cite{ning2026}.
+
+El trabajo de mayor impacto clínico en esta línea es el de McIntosh \emph{et al.}, que desplegó
+prospectivamente un flujo de aprendizaje automático (bosque aleatorio para predicción de dosis
+seguido de optimización) para cáncer de próstata en un estudio ciego frente a planes humanos. Los
+planes generados fueron considerados clínicamente aceptables en alrededor de nueve de cada diez
+casos, pero los médicos los eligieron con menor frecuencia en la fase prospectiva (con el
+tratamiento real en juego) que en la retrospectiva \cite{mcintosh2021}, un resultado que cuestiona la validez de las evaluaciones exclusivamente
+retrospectivas.
+
+\subsection{C. Agentes de decisión: aprendizaje por refuerzo y modelos de lenguaje}
+En lugar de predecir la dosis, esta línea modela al \emph{planificador}: un agente observa el
+plan actual (normalmente su DVH) y decide cómo modificar los parámetros del optimizador.
+
+\paragraph{Planificador virtual con RL.} Shen \emph{et al.}\ entrenaron una red de planificación
+virtual con \emph{deep Q-learning} que ajusta los pesos y umbrales de las restricciones de un
+sistema de planificación para IMRT de próstata, comportándose de forma análoga a un planificador
+humano \cite{shen2020vtpn}.
+Las revisiones del área \cite{li2024drlreview} identifican tres variantes según lo que
+decide el agente: los parámetros del optimizador (como en el ejemplo anterior), los propios
+parámetros de la máquina (Sección~D) o la geometría del plan, como los ángulos de haz
+\cite{cammarota2026}.
+
+\paragraph{Agentes con modelos de lenguaje.} GPT-RadPlan usa un modelo multimodal (GPT-4V) con
+aprendizaje en contexto a partir de unos pocos planes aprobados y del protocolo clínico; el modelo
+evalúa el DVH y la distribución de dosis y propone nuevos pesos, igualando o superando a los planes
+clínicos en próstata y cabeza y cuello sin entrenamiento adicional \cite{liu2024gptradplan}
+(preprint).
+GPT-Plan, publicado con revisión por pares, organiza varios agentes basados en GPT-4 que imitan
+la colaboración entre dosimetrista y físico; en pulmón (IMRT) y cuello uterino (VMAT) obtuvo
+planes comparables a los de un físico experimentado, y la recuperación de planes históricos redujo
+el número de iteraciones \cite{wang2025gptplan}. La línea más reciente combina ambos paradigmas:
+un marco de agentes de RL modulares supervisados por un LLM, evaluado en 62 pacientes con cáncer
+de pulmón localmente avanzado, elevó el cumplimiento de los objetivos clínicos del 74\% (KBP sola)
+al 98\% y redujo el $V_{20}$ pulmonar de 25,2\% a 21,3\% ($p<0{,}001$) \cite{wang2026llm}.
+Conviene notar que esta cohorte ya había sido utilizada en trabajos previos del mismo grupo, por lo
+que no constituye una validación independiente.
+
+\subsection{D. Optimización directa de parámetros de máquina}
+Aquí el aprendizaje sustituye total o parcialmente al optimizador. Hrinivich y Lee aplicaron
+\emph{deep Q-learning} para controlar directamente la tasa de dosis y el MLC en un modelo
+simplificado de VMAT, con un tiempo de 1,5 s por corte y dosimetría comparable a la clínica
+\cite{hrinivich2020}, y luego extendieron el enfoque a un modelo 3D de un acelerador clínico
+\cite{hrinivich2024}.
+En la versión clínica, la red produce un plan VMAT entregable en unos 3 s, que luego se refina
+automáticamente en el sistema de planificación \cite{hrinivich2024}. Shaffer \emph{et al.}\ eliminaron incluso esa
+dependencia: dos redes convolucionales en tándem entrenadas con PPO fijan las posiciones del MLC y
+las MU para un acelerador MR-Linac, generando planes SBRT de próstata en $6{,}3 \pm 4{,}7$ s que
+cumplieron todos los objetivos clínicos y protegieron mejor vejiga y recto que los planes de
+referencia, sin usar el optimizador comercial \cite{shaffer2026}. La ventaja de este enfoque es
+que no necesita planes previos como etiqueta; su desventaja, que la política depende de una
+función de recompensa diseñada a mano y de un simulador de dosis en el bucle de entrenamiento.
+
+\subsection{E. Integración de aprendizaje y optimización matemática}
+Una línea emergente no sustituye la optimización matemática, sino que la acelera o la hace
+manejable con redes neuronales. Lei \emph{et al.}\ relajaron las restricciones dosis-volumen no
+convexas mediante programación cónica de segundo orden y las resolvieron con una red de
+\emph{optimización inversa profunda}; en 30 pacientes con cáncer de pulmón localmente avanzado
+redujeron el $V_{5\,\mathrm{Gy}}$ pulmonar ($p=0{,}01$), el $V_{30\,\mathrm{Gy}}$ cardíaco
+($p=0{,}04$) y la dosis máxima en médula ($p<0{,}01$), con unas 5 iteraciones frente a unas 39 del
+método convencional \cite{lei2025dio}. En protones, un marco jerárquico usa un agente PPO como
+planificador virtual que ajusta los objetivos, mientras que el problema inverso interno lo resuelve
+un optimizador aprendido (\emph{learning-to-optimize}, L2O) basado en \emph{transformers} que
+sustituye al método de gradiente clásico; en 97 pacientes de cabeza y cuello generó planes en unas
+2,55 h con protección de OAR comparable o mejor que la manual \cite{l2o2026}. Estas propuestas
+conservan las garantías de factibilidad de la optimización clásica, algo que los métodos puramente
+predictivos no ofrecen.
+
+\subsection{F. Terapia con protones}
+La terapia con protones plantea retos adicionales (alcance incierto del haz, mayor sensibilidad
+a la anatomía, optimización robusta obligatoria) y una literatura de aprendizaje automático propia,
+revisada en \cite{wildman2025}. Además del trabajo L2O anterior \cite{l2o2026}, destacan dos
+resultados. Primero, la transferibilidad: un flujo de planificación IMPT basado en aprendizaje
+profundo, entrenado en un centro y adaptado con sólo cinco casos en otro, redujo la dosis en cavidad
+oral ($p=0{,}002$) y parótidas ($p<0{,}001$) en 10 pacientes de orofaringe; sin embargo, la
+proporción de planes clínicamente aceptables (6 de 10) fue la misma que la de los planes manuales
+\cite{vanbruggen2026}. Segundo, la radioterapia FLASH de protones, que exige optimizar
+simultáneamente dosis y tasa de dosis: un agente de RL profundo aumentó en promedio un 12,4\% el
+volumen de OAR que recibe al menos 40 Gy(RBE)/s respecto a la planificación manual, con calidad
+dosimétrica comparable (resumen de congreso, sin revisión por pares completa) \cite{flash2026}.
+
+%=====================================================================
+\section{Datos, \emph{benchmarks} y métricas}\label{sec:datos}
+%=====================================================================
+
+\subsection{Conjuntos de datos públicos}
+La falta de datos abiertos fue durante años el principal obstáculo para comparar métodos. La
+Tabla~\ref{tab:datasets} resume los recursos públicos más relevantes.
+
+\begin{table}[ht]
+\centering\small
+\caption{Conjuntos de datos públicos para planificación automática.}
+\label{tab:datasets}
+\begin{tabularx}{\textwidth}{L{2.4cm} L{1.4cm} Y}
+\toprule
+\textbf{Recurso} & \textbf{Año} & \textbf{Contenido y uso} \\
+\midrule
+OpenKBP \cite{babier2021openkbp} & 2020--21 & 340 pacientes de cabeza y cuello (IMRT, 9 haces); TC, contornos y dosis. Los planes son sintéticos, generados por un método automático entrenado con planes clínicos. Métricas estándar: \emph{dose score} y \emph{DVH score}. \\
+OpenKBP-Opt \cite{babier2022opt} & 2022 & Extiende OpenKBP con matrices de influencia y predicciones de 19 modelos, para evaluar la etapa de optimización (pipelines completos). \\
+GDP-HMM / HMM-RT \cite{gao2025airtp} & 2025 & Desafío AAPM 2025: cabeza y cuello y pulmón, IMRT y VMAT, múltiples cohortes y prescripciones variables; orientado a modelos generalizables (más de 3\,000 planes en la partición del desafío \cite{xiong2026}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Métricas de evaluación}
+Las métricas se agrupan en cuatro niveles, y un buen estudio debería reportar más de uno:
+\begin{enumerate}
+  \item \textbf{Exactitud de la predicción:} error absoluto medio voxel a voxel dentro del cuerpo
+  (\emph{dose score}) y error medio en métricas del DVH (\emph{DVH score}) \cite{babier2021openkbp};
+  diferencias en $D_{95}$, $D_{99}$, $D_{\text{media}}$ y $D_{\text{máx}}$ por estructura.
+  \item \textbf{Calidad dosimétrica del plan:} cumplimiento de criterios clínicos, índices de
+  conformidad y homogeneidad, dosis a OAR frente al plan clínico.
+  \item \textbf{Entregabilidad:} tasa de aprobación del análisis gamma (p.\,ej., 3\%/2\,mm) entre
+  la dosis calculada y la medida, complejidad del plan y número de MU.
+  \item \textbf{Utilidad clínica y eficiencia:} aceptabilidad en evaluación ciega por médicos,
+  preferencia frente al plan humano y tiempo de planificación \cite{mcintosh2021}.
+\end{enumerate}
+Una dificultad recurrente es que muchos estudios sólo reportan el primer nivel o comparan contra
+planes propios, lo que impide comparaciones directas entre trabajos \cite{babier2022opt,kui2024}.
+
+%=====================================================================
+\section{Comparación de trabajos representativos}\label{sec:comparacion}
+%=====================================================================
+La Tabla~\ref{tab:comparacion} resume los trabajos más representativos de cada familia. Los
+resultados no son directamente comparables entre filas, porque cada estudio usa datos, sitios
+anatómicos y referencias distintos (véase la Sección~\ref{sec:critica}).
+
+{\footnotesize
+\begin{longtable}{L{1.7cm} L{1.9cm} L{2.3cm} L{2.6cm} L{5.4cm}}
+\caption{Comparación de trabajos representativos (RL: aprendizaje por refuerzo; CyC: cabeza y
+cuello; KBP: planificación basada en conocimiento).}\label{tab:comparacion}\\
+\toprule
+\textbf{Trabajo} & \textbf{Tarea} & \textbf{Sitio / técnica} & \textbf{Método} & \textbf{Resultado principal} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Trabajo} & \textbf{Tarea} & \textbf{Sitio / técnica} & \textbf{Método} & \textbf{Resultado principal} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Craft 2012 \cite{craft2012} & Línea base (MCO) & Páncreas, cerebro / IMRT & Navegación del frente de Pareto & Tiempo medio 12 vs.\ 135 min; planes preferidos por médicos \\
+Sevilla 2025 \cite{sevilla2025cheap} & Línea base (robusta) & Próstata, mama / IMRT & Cheap-Minimax & Recto $V_{40}$ $-20\%$ vs.\ minimax; robustez $+23{,}7\%$ vs.\ PTV en mama \\
+Nguyen 2019 \cite{nguyen2019} & A. Predicción & Próstata / IMRT & U-Net 2D & Dice de isodosis 0,91; errores $<5\%$ de la prescripción \\
+Fan 2019 \cite{fan2019} & A + B & CyC / IMRT & ResNet + optimización voxel a voxel & Sin diferencias significativas en la mayoría de índices DVH (270 casos) \\
+Babier 2020 \cite{babier2020gan} & A + B & Orofaringe / IMRT & GAN 3D + optimización & $\approx 77\%$ de criterios clínicos cumplidos, más que los planes clínicos \\
+Hu 2023 \cite{hu2023trdosepred} & A. Predicción & CyC / IMRT (OpenKBP) & \emph{Transformer} & \emph{Dose score} 2,426 Gy, comparable al estado del arte \\
+Xiong 2026 \cite{xiong2026} & A. Predicción generalizable & CyC y pulmón / IMRT y VMAT & MedNeXt 3D con priores físicos & Error mediano $<2$ p.\,p.\ en métricas DVH; 2.º lugar GDP-HMM \\
+McIntosh 2021 \cite{mcintosh2021} & A + B, despliegue clínico & Próstata & Bosque aleatorio + optimización & Estudio prospectivo ciego; menor preferencia por planes ML en fase prospectiva \\
+Ning 2026 \cite{ning2026} & A + B & Cuello uterino / VMAT & Red en cascada 2 etapas & OAR $-2$ a $-35\%$ vs.\ manual; gamma 98,1\% \\
+Shen 2020 \cite{shen2020vtpn} & C. Agente RL & Próstata / IMRT & Deep Q-learning sobre el TPS & Ajusta pesos y umbrales como un planificador humano \\
+Liu 2024 \cite{liu2024gptradplan} & C. Agente LLM & Próstata, CyC / VMAT & GPT-4V con aprendizaje en contexto & Igual o mejor que planes clínicos (preprint) \\
+Wang 2026 \cite{wang2026llm} & C. RL + LLM & Pulmón / IMRT & Agentes RL guiados por LLM & Cumplimiento 98\% vs.\ 74\% (KBP); $V_{20}$ pulmonar 25,2 $\rightarrow$ 21,3\% \\
+Hrinivich 2020 \cite{hrinivich2020} & D. Optimización directa & Próstata / VMAT (2D) & Deep Q-learning sobre MLC y tasa de dosis & 1,5 s por corte; dosis comparable a la clínica \\
+Shaffer 2026 \cite{shaffer2026} & D. Optimización directa & Próstata SBRT / VMAT MR-Linac & PPO, dos CNN en tándem & Planes en $6{,}3$ s sin optimizador comercial; todos los objetivos cumplidos \\
+Lei 2025 \cite{lei2025dio} & E. Híbrido & Pulmón / IMRT & Relajación SOCP + red de optimización inversa & Menor dosis pulmonar y cardíaca; $\sim$5 vs.\ $\sim$39 iteraciones \\
+Wang 2026 \cite{l2o2026} & E. Híbrido & CyC / protones & PPO + optimizador aprendido (L2O) & $\approx 2{,}55$ h por plan, OAR comparable o mejor que manual \\
+van Bruggen 2026 \cite{vanbruggen2026} & Transferencia entre centros & Orofaringe / IMPT & Flujo DL preentrenado & Menor dosis en parótidas y cavidad oral; aceptabilidad igual a la manual (6/10) \\
+\end{longtable}
+}
+
+
+%=====================================================================
+\section{Análisis crítico}\label{sec:critica}
+%=====================================================================
+El balance de la literatura es claramente positivo en exactitud y eficiencia, pero varias
+limitaciones metodológicas obligan a interpretar los resultados con cautela:
+
+\begin{enumerate}
+  \item \textbf{Validación mayoritariamente retrospectiva y de un solo centro.} Casi todos los
+  estudios entrenan y evalúan con planes de una misma institución. El único despliegue prospectivo
+  ciego de gran visibilidad mostró que el comportamiento de los clínicos cambia cuando el plan se
+  va a usar de verdad \cite{mcintosh2021}, y la transferencia a otro centro reduce la proporción
+  de planes aceptables \cite{vanbruggen2026}.
+  \item \textbf{La predicción no es el plan.} Muchos trabajos se detienen en el error de predicción
+  de la dosis, pero la calidad final depende de la etapa de optimización y de la entregabilidad
+  \cite{babier2022opt}. Comparar sólo \emph{dose scores} sobreestima el avance real.
+  \item \textbf{Métricas heterogéneas y referencias distintas.} Cada estudio compara contra sus
+  propios planes clínicos, con criterios y escalas diferentes, lo que impide comparar números entre
+  artículos (por ejemplo, las ``puntuaciones de plan'' de los trabajos de RL no son
+  intercambiables). Sólo los \emph{benchmarks} abiertos permiten comparaciones justas
+  \cite{babier2021openkbp,kui2024}.
+  \item \textbf{Calidad y sesgo de los datos.} Los modelos aprenden el estilo de planificación de
+  su institución, incluidos sus defectos. La literatura revisada se concentra en cabeza y cuello,
+  próstata y pulmón, casi siempre en centros académicos, y pocos estudios analizan si los modelos
+  funcionan igual en otros entornos; una revisión reciente señala la equidad y la evaluación segura
+  del despliegue como requisitos pendientes \cite{bmj2026}. OpenKBP, además, usa planes sintéticos
+  \cite{babier2021openkbp}.
+  \item \textbf{Retos propios del aprendizaje por refuerzo.} El diseño de la recompensa equivale a
+  codificar la preferencia clínica, que es multicriterio y cambia entre pacientes; el entrenamiento
+  requiere muchos episodios con un motor de dosis en el bucle y frecuentemente se hace en modelos
+  simplificados \cite{hrinivich2020,li2024drlreview}.
+  \item \textbf{Modelos de lenguaje.} Ofrecen flexibilidad sin reentrenamiento, pero introducen
+  problemas de reproducibilidad, costo, privacidad de datos clínicos y evaluación todavía muy
+  limitada (pocos pacientes, preprints) \cite{liu2024gptradplan}.
+  \item \textbf{Interpretabilidad, incertidumbre y control de calidad.} Para su uso clínico, los
+  modelos deben acompañarse de procedimientos de puesta en servicio, control de calidad caso a caso
+  y mecanismos que detecten cuándo la predicción no es fiable \cite{vandewinckele2020,bmj2026}.
+\end{enumerate}
+
+
+%=====================================================================
+\section{Brechas y oportunidades para el proyecto}\label{sec:brechas}
+%=====================================================================
+De la revisión se desprenden las siguientes brechas, ordenadas de mayor a menor
+viabilidad para un proyecto académico de aprendizaje automático:
+
+\begin{itemize}
+  \item \textbf{Generalización entre sitios, técnicas y cohortes.} Es la frontera actual de la
+  predicción de dosis \cite{xiong2026} y cuenta con datos públicos (GDP-HMM) \cite{gao2025airtp}.
+  \item \textbf{Cuantificación de la incertidumbre de la predicción.} Pocos trabajos estiman cuándo
+  la dosis predicha no es fiable, pese a ser un requisito señalado para el uso clínico
+  \cite{vandewinckele2020,bmj2026}.
+  \item \textbf{Evaluación del pipeline completo.} Medir no sólo el error de predicción, sino la
+  calidad del plan obtenido tras la optimización, siguiendo el marco de OpenKBP-Opt
+  \cite{babier2022opt}.
+  \item \textbf{Combinación de aprendizaje y optimización con garantías.} Los enfoques híbridos
+  conservan la factibilidad del optimizador clásico y reducen su costo \cite{lei2025dio,l2o2026}.
+  \item \textbf{Agentes de decisión eficientes en datos} (RL guiado o LLM), con recompensas
+  alineadas con criterios clínicos explícitos \cite{wang2026llm,liu2024gptradplan}.
+\end{itemize}
+
+\paragraph{Objetivo preliminar del proyecto.} A la luz de este estado del arte, el equipo se
+propone diseñar y evaluar un método de aprendizaje automático para la planificación de
+radioterapia que se apoye en datos públicos (OpenKBP y/o GDP-HMM), parta de una línea base
+reproducible (U-Net 3D para predicción de dosis) y aporte una mejora concreta en alguna de las
+brechas anteriores, evaluándola con las métricas estándar de la Sección~\ref{sec:datos}. La
+elección definitiva del enfoque se fijará en la propuesta técnica del proyecto.
+
+
+%=====================================================================
+\section{Conclusiones}\label{sec:conclusiones}
+%=====================================================================
+La planificación de radioterapia ha evolucionado desde la optimización inversa con ajuste
+manual de parámetros hacia flujos cada vez más automáticos. Los métodos clásicos (optimización
+robusta, multicriterio y KBP basada en DVH) siguen siendo la base sobre la que se apoyan los
+métodos modernos. El aprendizaje profundo ha resuelto con gran exactitud la predicción de dosis 3D
+en entornos controlados, y la investigación se ha desplazado hacia tres frentes: convertir
+predicciones en planes entregables de forma fiable, construir agentes (RL y modelos de lenguaje)
+que tomen las decisiones del planificador, e integrar redes neuronales con optimizadores
+matemáticos. Los principales obstáculos ya no son algorítmicos sino de validación: generalización
+entre centros, métricas comparables, evaluación prospectiva y control de calidad. Estas brechas,
+junto con la disponibilidad de conjuntos de datos públicos, definen un espacio de contribución
+realista para el proyecto del equipo.
+
+
+\bibliographystyle{ieeetr}
+\bibliography{refs}
+\end{document}
