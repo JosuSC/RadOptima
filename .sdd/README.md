@@ -19,6 +19,7 @@ Esta carpeta es la **fuente de verdad** de qué construimos en RadOptima y cómo
 | 7 | [Flujo de git](07-flujo-git.md) | Ramas, pull requests y sincronización |
 | 8 | [Tareas](08-tareas.md) | Backlog del proyecto |
 | 9 | [Decisiones](09-decisiones.md) | Registro de decisiones (ADR) y decisiones pendientes |
+| — | [Sección 9 del estado del arte](estado-del-arte-seccion-9.md) | Borrador del nuevo objetivo, pendiente de revisión (T-003) |
 | — | [Glosario](glosario.md) | Términos clínicos y de aprendizaje automático |
 | — | [Plantilla de spec](specs/_plantilla.md) | Punto de partida de cada funcionalidad nueva |
 
