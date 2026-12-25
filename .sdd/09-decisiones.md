@@ -205,6 +205,21 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** Colab no garantiza la GPU y sus sesiones duran 12 horas como máximo, así que el trabajo se divide por paciente y se puede reanudar. Los datos no se copian a Drive ni se comparten, por la licencia.
 - **Fecha:** 2026-12-24. **Estado:** aceptada.
 
+### ADR-016
+
+**La hipótesis 2 incluye igualar o superar el plan de referencia ECHO**
+
+- **Contexto:** la hipótesis hablaba de imitar o superar «al planificador». No encontramos datos públicos con pesos elegidos por personas: PortPy usa los mismos para todos los pacientes de un protocolo, y los de TROTS vienen de un sistema automático.
+- **Decisión:** la hipótesis promete tres cosas: mejorar la plantilla, igualar o superar el plan ECHO y necesitar menos reoptimizaciones que las reglas. Precisa [ADR-003](#adr-003) con lo decidido en [ADR-009](#adr-009) y [ADR-011](#adr-011).
+- **Alternativas:**
+  - Compararse solo con la plantilla: más seguro, pero deja débil la palabra «superar».
+  - Imitar a una persona: no hay datos de sus pesos. Lo único humano en PortPy son los ángulos, que quedan fuera por plazo y descarga.
+- **Consecuencias:**
+  - La línea base B3 (T-023) pasa a ser imprescindible.
+  - Hay que hacer justa la comparación (riesgo R-11).
+  - Si el agente no iguala a ECHO, la hipótesis se rechaza en parte y se informa así (P4).
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
 Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002). El 2026-12-23 Josué cerró todas menos D4; el equipo las revisa en el pull request.

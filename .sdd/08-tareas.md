@@ -28,7 +28,7 @@ Fuente única del backlog. El orden y las fechas están en la [lista de tareas](
 | T-020 | `ExperimentRunner` y comandos de la CLI, con registro en MLflow | pendiente | Sin asignar | T-007, T-008, T-015 | [C8](03-contratos.md#c8-runrecord), [ADR-007](09-decisiones.md#adr-007) |
 | T-021 | Almacén de casos en HDF5 | pendiente | Sin asignar | T-019 | [P2](03-contratos.md#puertos) |
 | T-022 | Pipeline DVC y división fija de pacientes en entrenamiento, validación y test | pendiente | Sin asignar | T-007, T-021 | [Pipeline de datos](02-arquitectura.md#6-vista-del-pipeline-de-datos) |
-| T-023 | Línea base B3: plan de referencia ECHO | pendiente | Sin asignar | T-007, T-008 | [Líneas base](05-metodologia.md#líneas-base) |
+| T-023 | Línea base B3: plan de referencia ECHO, con una comparación justa (R-11) | pendiente | Sin asignar | T-007, T-008 | [Líneas base](05-metodologia.md#líneas-base) |
 | T-024 | Solver de referencia con CVXPY | pendiente | Sin asignar | T-019 | [C4](03-contratos.md#c4-optimizer), [ADR-006](09-decisiones.md#adr-006) |
 | T-025 | Tests de equivalencia entre los dos solvers | pendiente | Sin asignar | T-015, T-024 | [C4](03-contratos.md#c4-optimizer) |
 | T-026 | Búsqueda bayesiana de pesos por paciente (B2) | pendiente | Sin asignar | T-019 | [ADR-009](09-decisiones.md#adr-009) |

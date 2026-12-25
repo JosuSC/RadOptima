@@ -57,7 +57,7 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 - [ ] **T-032** Ablaciones: medir qué aporta cada componente
 - [ ] **T-009** Entorno `PlanningEnv`
 - [ ] **T-010** Líneas base B0 (plantilla) y B1 (reglas)
-- [ ] **T-023** Línea base B3: plan de referencia ECHO
+- [ ] **T-023** Línea base B3: plan de referencia ECHO, comparado de forma justa con los nuestros
 - [ ] **T-029** Preparar el análisis estadístico: Wilcoxon, Holm y tamaño del efecto
 - [ ] **T-030** Preparar las tablas y figuras que salen de los registros
 - [ ] Congelar el modelo y la configuración antes de mirar el test

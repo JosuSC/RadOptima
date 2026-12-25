@@ -13,7 +13,9 @@ El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
 
 ## 2. Hipótesis de trabajo (Hipótesis 2)
 
-> **Enunciado (redacción propuesta):** un agente de aprendizaje automático puede **decidir los parámetros del optimizador** (pesos y umbrales de los objetivos) **imitando o superando al planificador**, y producir planes que cumplan los criterios clínicos con menos iteraciones que el ajuste manual o por reglas.
+> **Enunciado:** un agente de aprendizaje automático puede **decidir los pesos y umbrales del optimizador** a partir de la anatomía de cada paciente. Sus planes **mejoran los de la plantilla**, **igualan o superan el plan de referencia (ECHO)** y necesitan **menos reoptimizaciones** que el ajuste por reglas.
+
+Es la vía (ii) del estado del arte, «imitando o superando al planificador», aplicada a los datos disponibles: no encontramos datos públicos con pesos elegidos por personas, así que el agente aprende de una búsqueda automática y se compara con ECHO, el planificador automático que MSK usa en la clínica ([ADR-016](09-decisiones.md#adr-016)).
 
 ### Formulación como problema de dos niveles
 
@@ -22,8 +24,8 @@ El equipo eligió la vía (ii) (ver [ADR-003](09-decisiones.md#adr-003)).
   `x*(θ) = argmin_{x ≥ 0} Σ_k w_k · f_k(A·x)`, sujeta a las restricciones duras,
 
   donde `A` es la matriz de influencia de dosis y `f_k` son las funciones objetivo de cada estructura.
-- **Nivel externo (lo que aprende el agente).** Elegir θ = (pesos `w`, umbrales, haces) para maximizar la puntuación clínica `S` del plan resultante, de una sola vez o de forma iterativa.
-- **Imitar** significa acercarse al plan de referencia en el espacio de dosis y DVH. **Superar** significa obtener una `S` mayor que la referencia, o la misma con menos reoptimizaciones.
+- **Nivel externo (lo que aprende el agente).** Elegir θ = (pesos `w`, umbrales) para maximizar la puntuación clínica `S` del plan resultante, de una sola vez o de forma iterativa.
+- **Imitar** significa acercarse, en el espacio de dosis y DVH, al plan que encuentra la búsqueda. **Superar** significa obtener una `S` mayor que el plan de referencia.
 
 ## 3. Objetivos
 
@@ -97,3 +99,4 @@ Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se 
 | R-08 | Plazo de menos de un mes con varias herramientas nuevas para el equipo | Alto | Fases entregables por sí solas, un solo dataset y sin ángulos ([ADR-011](09-decisiones.md#adr-011)) |
 | R-09 | La matriz dispersa subestima la dosis (11,7 puntos de D95 en el paciente medido) | Medio | Comparar siempre planes calculados con la misma matriz y evaluar los del informe final con la completa ([SPEC-002](specs/002-factibilidad.md#76-precio-de-la-matriz-dispersa)) |
 | R-10 | Los pesos cambian poco la puntuación en algunos pacientes | Alto | Medir el margen en más pacientes antes de fijar el sitio, usar una puntuación que no se sature y buscar también umbrales y límites |
+| R-11 | El plan ECHO no se puede comparar directamente con los nuestros: su dosis la calculó Eclipse para un plan ejecutable, y la nuestra sale de una fluencia ideal, lo que nos favorece | Alto | Definir en T-023 una comparación justa antes de ver resultados, por ejemplo pasando el plan ECHO por nuestra misma matriz, y declarar la diferencia que quede |
