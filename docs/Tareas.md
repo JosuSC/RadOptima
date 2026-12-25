@@ -18,6 +18,7 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 - [x] Prueba de factibilidad: tiempo por plan, tamaño de los datos y cuánto importan los pesos (parte de T-004)
 - [x] **T-005** Definir la puntuación `S` de un plan
 - [x] Precisar la hipótesis 2 y decidir cuándo el proyecto es un éxito
+- [x] **T-019** Ampliar los contratos: posición y volumen de los vóxeles, y varios planes por llamada al solver
 - [x] Preparar el cuaderno de Google Colab para medir pacientes
 - [x] Medir cinco de los ocho pacientes extra: pulmón 130 y próstata 54, 65, 68 y 103
 
@@ -29,7 +30,6 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 - [ ] **T-002** Elegir el sitio anatómico: pulmón o próstata
 - [ ] Fijar los umbrales numéricos de los [criterios de éxito](../.sdd/01-especificacion.md#6-criterios-de-aceptación-del-proyecto)
 - [ ] **T-003** Revisar la nueva sección 9 y pasarla al documento original del estado del arte
-- [ ] **T-019** Ampliar los contratos: posición y volumen de los vóxeles, y varios planes por llamada al solver
 - [ ] **T-018** Prueba de límites: ver si conviene ajustar también los límites de dosis, además de los pesos
 
 ## Fase 1: construir las piezas (28 de diciembre al 3 de enero)

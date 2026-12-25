@@ -23,9 +23,25 @@ def case_fields() -> dict:
         "site": "prostate",
         "prescription": Prescription(dose_gy=60.0, fractions=30, target="PTV"),
         "structures": {
-            "PTV": Structure("PTV", np.array([0, 1, 2]), 3.0, "PTV"),
-            "Rectum": Structure("Rectum", np.array([3, 4]), 2.0, "RECTUM"),
+            "PTV": Structure(
+                name="PTV",
+                original_name="PTV",
+                voxel_indices=np.array([0, 1, 2]),
+                voxel_volumes_cc=np.array([1.0, 1.0, 1.0]),
+                volume_cc=3.0,
+                fraction_in_grid=1.0,
+            ),
+            # El segundo vóxel es del borde, y un cuarto del órgano queda sin calcular
+            "Rectum": Structure(
+                name="Rectum",
+                original_name="RECTUM",
+                voxel_indices=np.array([3, 4]),
+                voxel_volumes_cc=np.array([1.0, 0.5]),
+                volume_cc=2.0,
+                fraction_in_grid=0.75,
+            ),
         },
+        "voxel_positions_mm": np.array([[10.0 * i, 0.0, 0.0] for i in range(6)]),
         "influence_matrix": csr_matrix(dense),
         "beams": (Beam(0, 0.0, 0.0, 0.0, 0, 2), Beam(1, 90.0, 0.0, 0.0, 2, 2)),
         "criteria": (ClinicalCriterion("Rectum", "V40Gy", 35.0),),

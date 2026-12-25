@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.3 (borrador), 2026-12-24.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
+> **Versión v0.4 (borrador), 2026-12-24.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -37,7 +37,8 @@ Todo lo necesario para optimizar y evaluar un paciente.
 | `case_id` | `str` | Identificador único `<dataset>:<id>` |
 | `site` | `str` | Sitio anatómico (`lung`, `prostate`, `head_neck`, …) |
 | `prescription` | `Prescription` | Dosis total (Gy), número de fracciones y PTV de referencia |
-| `structures` | `dict[str, Structure]` | Estructuras por nombre TG-263: índices de vóxeles de optimización, volumen y nombre original |
+| `structures` | `dict[str, Structure]` | Estructuras por nombre TG-263 (ver abajo) |
+| `voxel_positions_mm` | `ndarray` (vóxeles × 3) | Centro de cada vóxel (x, y, z) en mm |
 | `influence_matrix` | `csr_matrix` (vóxeles × beamlets) | Dosis por unidad de intensidad de cada beamlet (la matriz `A`) |
 | `beams` | `list[Beam]` | Ángulos de gantry, mesa y colimador, y rango de beamlets de cada haz candidato |
 | `criteria` | `list[ClinicalCriterion]` | Criterios clínicos del protocolo (C2) |
@@ -49,6 +50,29 @@ Todo lo necesario para optimizar y evaluar un paciente.
 - `influence_matrix.shape[1]` es igual a la suma de los beamlets de `beams`.
 - Todo índice de vóxel de `structures` es menor que `influence_matrix.shape[0]`.
 - Toda estructura citada en `criteria` existe en `structures`.
+- Todo vóxel tiene una posición finita.
+
+### `Structure`
+
+Todos los campos son obligatorios y se pasan por nombre.
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name`, `original_name` | `str` | Nombre TG-263 y nombre en el dataset |
+| `voxel_indices` | `ndarray` | Vóxeles de optimización que tocan la estructura |
+| `voxel_volumes_cc` | `ndarray` | Volumen de cada uno de esos vóxeles **que pertenece a la estructura**. Los del borde le pertenecen solo en parte |
+| `volume_cc` | `float` | Volumen total de la estructura |
+| `fraction_in_grid` | `float` (0 a 1) | Parte de la estructura que cae dentro de la zona donde se calcula la dosis |
+
+**Invariantes:** hay un volumen positivo por vóxel, y `fraction_in_grid` está entre 0 y 1.
+
+**Por qué hacen falta** (medido con PortPy):
+- En el recto de próstata 1, el 38 % de los vóxeles son del borde. Contarlos enteros da 24,6 cm³ en vez de 19,7.
+- En pulmón 10, solo el 32 % del corazón está en la zona calculada. El resto no recibe dosis en nuestro cálculo, pero sí cuenta en los porcentajes de volumen.
+
+**Al escribir un adaptador:**
+- Recortar a 1 el error de redondeo de `fraction_in_grid`: la vejiga de próstata 54 trae 1,00007.
+- Si el dataset no trae las posiciones, como en pulmón 10, se reconstruyen con el mapa de vóxeles. En los siete pacientes donde se pudo comparar, el error fue de 1,6 mm como máximo en cada eje.
 
 ## C2 `ClinicalCriterion`
 
@@ -87,7 +111,8 @@ Lo que decide el agente.
 
 ## C4 `Optimizer`
 
-`optimize(case: Case, params: PlanParameters, warm_start: Plan | None = None) -> Plan`
+- `optimize(case: Case, params: PlanParameters, warm_start: Plan | None = None) -> Plan` resuelve un plan.
+- `optimize_batch(case: Case, candidates: Sequence[PlanParameters], warm_start: Plan | None = None) -> tuple[Plan, ...]` resuelve varios θ del mismo caso y devuelve un plan por θ, en el mismo orden.
 
 `Plan`:
 
@@ -100,6 +125,8 @@ Lo que decide el agente.
 | `iterations` | `int` | Iteraciones del solver |
 
 **Garantías:** no lanza una excepción cuando el problema es infactible: lo informa en `status`.
+
+**Lotes:** los θ de un lote comparten funciones y estructuras; solo cambian los pesos y las dosis. Así la GPU los resuelve a la vez. El solver de referencia los resuelve uno tras otro.
 
 ### Implementaciones y contrato de equivalencia
 
@@ -125,6 +152,8 @@ Lo que decide el agente.
 | `score` | `float` | Puntuación clínica `S`, definida en [SPEC-003](specs/003-puntuacion.md); más alta es mejor y solo compara planes del mismo caso |
 
 **Garantías:** es una función pura: la misma entrada produce siempre la misma salida.
+
+**Porcentajes de volumen:** cada vóxel pesa su `voxel_volumes_cc`, y el resultado se multiplica por `fraction_in_grid`, igual que en PortPy.
 
 ## C6 `PlanningEnv`
 
@@ -177,3 +206,4 @@ Un registro por ejecución. Se materializa como una ejecución de MLflow guardad
 | v0.1 | 2026-12-22 | Puertos P1–P6, implementaciones de C4 con su contrato de equivalencia, y C8 en MLflow (T-014) |
 | v0.2 | 2026-12-23 | C3 solo admite funciones convexas: se retiran `dvh`, `gEUD` y `volume`, y se añaden `quadratic` y `smoothness` (T-017) |
 | v0.3 | 2026-12-24 | C5: `score` queda definida en SPEC-003 (T-005) |
+| v0.4 | 2026-12-24 | C1: posición de los vóxeles, volumen de cada vóxel en cada estructura y parte dentro de la zona calculada. C4: `optimize_batch` (T-019) |

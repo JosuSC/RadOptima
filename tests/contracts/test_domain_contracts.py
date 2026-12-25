@@ -11,7 +11,6 @@ from radoptima.domain.contracts import (
     Objective,
     ObjectiveFunction,
     Prescription,
-    Structure,
 )
 
 
@@ -29,10 +28,47 @@ def test_beamlets_must_match_matrix_columns(case_fields):
 
 @pytest.mark.parametrize("index", [-1, 6])
 def test_voxels_must_be_inside_the_matrix(case_fields, index):
-    broken = Structure("PTV", np.array([0, index]), 1.0, "PTV")
+    broken = dataclasses.replace(
+        case_fields["structures"]["PTV"], voxel_indices=np.array([0, 1, index])
+    )
     case_fields["structures"] = {**case_fields["structures"], "PTV": broken}
     with pytest.raises(ValueError, match="fuera de la matriz"):
         Case(**case_fields)
+
+
+@pytest.mark.parametrize("volumes", [[1.0], [1.0, 0.0], [1.0, -0.5], [1.0, np.nan], [1.0, np.inf]])
+def test_each_voxel_needs_a_positive_volume(case, volumes):
+    with pytest.raises(ValueError, match="volumen"):
+        dataclasses.replace(case.structures["Rectum"], voxel_volumes_cc=np.array(volumes))
+
+
+@pytest.mark.parametrize("fraction", [-0.1, 1.01, np.nan])
+def test_fraction_in_grid_must_be_a_fraction(case, fraction):
+    with pytest.raises(ValueError, match="entre 0 y 1"):
+        dataclasses.replace(case.structures["Rectum"], fraction_in_grid=fraction)
+
+
+def test_structure_may_be_completely_outside_the_grid(case):
+    outside = dataclasses.replace(
+        case.structures["Rectum"],
+        voxel_indices=np.array([], dtype=int),
+        voxel_volumes_cc=np.array([]),
+        fraction_in_grid=0.0,
+    )
+    dataclasses.replace(case, structures={**case.structures, "Rectum": outside})
+
+
+@pytest.mark.parametrize("shape", [(5, 3), (6, 2), (6,)])
+def test_every_voxel_needs_its_position(case, shape):
+    with pytest.raises(ValueError, match="posición"):
+        dataclasses.replace(case, voxel_positions_mm=np.zeros(shape))
+
+
+def test_positions_must_be_finite(case):
+    positions = case.voxel_positions_mm.copy()
+    positions[2, 1] = np.nan
+    with pytest.raises(ValueError, match="posición"):
+        dataclasses.replace(case, voxel_positions_mm=positions)
 
 
 def test_criteria_must_reference_known_structures(case_fields):

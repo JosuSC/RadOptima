@@ -24,7 +24,7 @@ Fuente única del backlog. El orden y las fechas están en la [lista de tareas](
 | T-016 | Proteger los datos con `.gitignore` | hecha | Josué + Claude | — | [P5](00-constitucion.md), [Reglas de datos](04-datos.md#reglas-de-manejo-de-datos) |
 | T-017 | Corregir C3 y C4: los objetivos dosis-volumen no son convexos | hecha | Josué + Claude | — | [ADR-013](09-decisiones.md#adr-013), [C3](03-contratos.md#c3-planparameters-θ) |
 | T-018 | Prueba de límites: medir si ajustar los límites de dosis, además de los pesos, mejora más los planes | pendiente | Sin asignar | — | [SPEC-002](specs/002-factibilidad.md#75-cuánto-importan-los-pesos), [C3](03-contratos.md#c3-planparameters-θ) |
-| T-019 | Ampliar los contratos: posición y volumen de los vóxeles en `Case`, y varios planes por llamada en `Optimizer` | pendiente | Sin asignar | — | [C1](03-contratos.md#c1-case), [C4](03-contratos.md#c4-optimizer) |
+| T-019 | Ampliar los contratos: posición de los vóxeles en `Case`, volumen por vóxel y parte calculada en `Structure`, y `optimize_batch` en `Optimizer` | en revisión | Josué + Claude | — | [C1](03-contratos.md#c1-case), [C4](03-contratos.md#c4-optimizer) |
 | T-020 | `ExperimentRunner` y comandos de la CLI, con registro en MLflow | pendiente | Sin asignar | T-007, T-008, T-015 | [C8](03-contratos.md#c8-runrecord), [ADR-007](09-decisiones.md#adr-007) |
 | T-021 | Almacén de casos en HDF5 | pendiente | Sin asignar | T-019 | [P2](03-contratos.md#puertos) |
 | T-022 | Pipeline DVC y división fija de pacientes en entrenamiento, validación y test | pendiente | Sin asignar | T-007, T-021 | [Pipeline de datos](02-arquitectura.md#6-vista-del-pipeline-de-datos) |
