@@ -1,0 +1,4 @@
+# Test-Time Augmentation (guía, §4.1.3): se deshace cada transformación en la salida
+method: tta
+# Con K = 2 la σ es muy pobre: en T-019 se añaden rotaciones y traslaciones pequeñas
+transforms: [identity, flip_lr]

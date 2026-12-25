@@ -1,0 +1,3 @@
+# Bagging (guía, §4.1.2): cada miembro con una muestra con reemplazo. Opcional (ADR-010)
+method: bagging
+members: 5

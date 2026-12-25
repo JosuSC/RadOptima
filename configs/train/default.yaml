@@ -1,0 +1,16 @@
+# Entrenamiento de la línea base (guía, §3.2)
+loss: l1 # solo dentro de la región válida
+optimizer: adam
+lr: 1.0e-3
+scheduler: cosine
+epochs: null # se fija con la primera corrida (T-016)
+batch_size: 1
+mixed_precision: true
+select_by: validation_dose_score
+augment:
+  flip_lr: true
+  rotation_deg: null # pequeñas rotaciones; el valor se fija en T-010
+  translation_vox: null
+# Cada miembro de un ensemble es un entrenamiento con su propia semilla (seed=...).
+# En bagging, además, con una muestra con reemplazo de los pacientes de entrenamiento
+bootstrap: false

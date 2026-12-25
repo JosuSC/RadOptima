@@ -1,0 +1,14 @@
+# OpenKBP (ADR-007, .sdd/04-datos.md). Se usan la división, el cargador y las métricas oficiales
+name: openkbp
+repo: https://github.com/ababier/open-kbp
+revision: ce625e62f3b04203f22bd9d1634f3e8fb0245e46 # última, 2024-11-21
+grid: [128, 128, 128]
+splits: { train: 200, validation: 40, test: 100 }
+# Normalización del tensor de entrada y de la dosis (C2)
+ct_clip_hu: [-1000, 1500]
+dose_scale_gy: 70.0
+# PTV y su prescripción en Gy; órganos de riesgo en el orden de los canales 3 a 9
+targets: { PTV70: 70.0, PTV63: 63.0, PTV56: 56.0 }
+oars: [Brainstem, SpinalCord, RightParotid, LeftParotid, Esophagus, Larynx, Mandible]
+# Al voltear izquierda-derecha se intercambian estas máscaras
+mirrored_pairs: [[RightParotid, LeftParotid]]

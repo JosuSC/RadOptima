@@ -12,6 +12,13 @@
 *.npz
 *.parquet
 
+# Modelos entrenados: pesan demasiado para git y se regeneran desde la configuración
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
 # Experimentos
 /mlruns/
 /mlartifacts/

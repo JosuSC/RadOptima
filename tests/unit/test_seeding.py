@@ -2,7 +2,7 @@ import random
 
 import numpy as np
 
-from radoptima.application.seeding import seed_everything
+from radoptima.seeding import seed_everything
 
 
 def draw(seed):

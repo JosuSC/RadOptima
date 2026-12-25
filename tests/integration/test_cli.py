@@ -17,13 +17,21 @@ def test_version():
 
 
 def test_config_applies_overrides():
-    arguments = ["config", "--config-dir", CONFIGS, "seed=5", "solver.name=SCS"]
+    arguments = ["config", "--config-dir", CONFIGS, "seed=5", "model.dropout=0.3"]
     result = runner.invoke(app, arguments)
     assert result.exit_code == 0, result.output
     config = yaml.safe_load(result.output)
     assert config["seed"] == 5
-    assert config["solver"] == {"kind": "cvxpy_reference", "name": "SCS"}
-    assert config["dataset"]["name"] == "portpy"
+    assert config["model"]["dropout"] == 0.3
+    assert config["dataset"]["name"] == "openkbp"
+    assert config["uncertainty"]["method"] == "deterministic"
+
+
+def test_uncertainty_method_can_be_switched():
+    arguments = ["config", "--config-dir", CONFIGS, "uncertainty=mc_dropout"]
+    result = runner.invoke(app, arguments)
+    assert result.exit_code == 0, result.output
+    assert yaml.safe_load(result.output)["uncertainty"]["method"] == "mc_dropout"
 
 
 def test_unknown_override_fails():

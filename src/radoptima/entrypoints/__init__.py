@@ -1,1 +1,1 @@
-"""Entradas del sistema: aquí se crean los adaptadores y se conectan al núcleo."""
+"""Entradas del sistema (CLI): el único sitio que conecta los módulos entre sí."""

@@ -1,0 +1,70 @@
+"""Registro de ejecuciones en MLflow local (C7, ADR-004)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Any
+
+import yaml
+from mlflow.tracking import MlflowClient
+
+
+def flatten(config: Mapping[str, Any], prefix: str = "") -> Iterator[tuple[str, Any]]:
+    """Aplana una configuración anidada: `{"a": {"b": 1}}` pasa a `("a.b", 1)`."""
+    for key, value in config.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, Mapping):
+            yield from flatten(value, f"{name}.")
+        else:
+            yield name, value
+
+
+class MlflowRunTracker:
+    """Guarda cada ejecución en una base SQLite local, sin cuentas ni nube."""
+
+    def __init__(self, directory: Path, experiment: str) -> None:
+        self._directory = directory.resolve()
+        self._directory.mkdir(parents=True, exist_ok=True)
+        self._client = MlflowClient(f"sqlite:///{(self._directory / 'mlflow.db').as_posix()}")
+        found = self._client.get_experiment_by_name(experiment)
+        self._experiment_id = (
+            found.experiment_id
+            if found
+            else self._client.create_experiment(
+                experiment, artifact_location=(self._directory / "artifacts").as_uri()
+            )
+        )
+        self._run_id: str | None = None
+
+    @property
+    def run_id(self) -> str:
+        """Identificador de la ejecución abierta."""
+        if self._run_id is None:
+            raise RuntimeError("No hay ninguna ejecución abierta")
+        return self._run_id
+
+    def start_run(self, config: Mapping[str, Any], tags: Mapping[str, str]) -> None:
+        """Abre una ejecución y guarda la configuración como parámetros y como YAML."""
+        if self._run_id is not None:
+            raise RuntimeError("Ya hay una ejecución abierta")
+        run = self._client.create_run(self._experiment_id, tags=dict(tags))
+        self._run_id = run.info.run_id
+        for name, value in flatten(config):
+            self._client.log_param(self.run_id, name, value)
+        text = yaml.safe_dump(dict(config), allow_unicode=True, sort_keys=False)
+        self._client.log_text(self.run_id, text, "config.yaml")
+
+    def log_metrics(self, metrics: Mapping[str, float], step: int | None = None) -> None:
+        """Registra métricas."""
+        for name, value in metrics.items():
+            self._client.log_metric(self.run_id, name, value, step=step)
+
+    def log_artifact(self, path: Path) -> None:
+        """Adjunta un archivo a la ejecución."""
+        self._client.log_artifact(self.run_id, str(path))
+
+    def end_run(self, status: str) -> None:
+        """Cierra la ejecución (`FINISHED`, `FAILED` o `KILLED`)."""
+        self._client.set_terminated(self.run_id, status)
+        self._run_id = None

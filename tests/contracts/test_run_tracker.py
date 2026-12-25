@@ -1,9 +1,9 @@
-"""P6: contrato de `RunTracker`, con la implementación de MLflow."""
+"""C7: contrato de `RunTracker`, con la implementación de MLflow."""
 
 import pytest
 
-from radoptima.adapters.tracking.mlflow_tracker import MlflowRunTracker, flatten
-from radoptima.ports.protocols import RunTracker
+from radoptima.tracking.mlflow_tracker import MlflowRunTracker, flatten
+from radoptima.tracking.protocol import RunTracker
 
 
 def test_flatten_nested_config():
@@ -13,28 +13,28 @@ def test_flatten_nested_config():
 def test_run_is_stored_with_config_commit_metrics_and_artifacts(tmp_path):
     tracker = MlflowRunTracker(tmp_path / "runs", "prueba")
     assert isinstance(tracker, RunTracker)
-    table = tmp_path / "per_case.csv"
-    table.write_text("caso,S\n1,0.5\n", encoding="utf-8")
+    table = tmp_path / "per_patient.csv"
+    table.write_text("patient_id,dose_score\npt_1,2.5\n", encoding="utf-8")
 
-    tracker.start_run({"seed": 7, "solver": {"name": "SCS"}}, {"git_commit": "abc"})
+    tracker.start_run({"seed": 7, "model": {"dropout": 0.2}}, {"git_commit": "abc"})
     with pytest.raises(RuntimeError, match="abierta"):
         tracker.start_run({}, {})
     run_id = tracker.run_id
-    tracker.log_metrics({"S": 0.5}, step=1)
+    tracker.log_metrics({"dose_score": 2.5}, step=1)
     tracker.log_artifact(table)
     tracker.end_run("FINISHED")
 
     run = tracker._client.get_run(run_id)
-    assert run.data.params == {"seed": "7", "solver.name": "SCS"}
+    assert run.data.params == {"seed": "7", "model.dropout": "0.2"}
     assert run.data.tags["git_commit"] == "abc"
-    assert run.data.metrics == {"S": 0.5}
+    assert run.data.metrics == {"dose_score": 2.5}
     assert run.info.status == "FINISHED"
     assert {item.path for item in tracker._client.list_artifacts(run_id)} == {
         "config.yaml",
-        "per_case.csv",
+        "per_patient.csv",
     }
     with pytest.raises(RuntimeError, match="ninguna"):
-        tracker.log_metrics({"S": 1.0})
+        tracker.log_metrics({"dose_score": 1.0})
 
 
 def test_mlflow_telemetry_is_disabled():

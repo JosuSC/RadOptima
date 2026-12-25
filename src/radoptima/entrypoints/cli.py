@@ -11,7 +11,7 @@ from omegaconf import DictConfig, OmegaConf
 
 import radoptima
 
-app = typer.Typer(no_args_is_help=True, help="RadOptima: experimentos de planificación.")
+app = typer.Typer(no_args_is_help=True, help="RadOptima: predicción de dosis con incertidumbre.")
 
 
 def load_config(config_dir: Path, overrides: list[str]) -> DictConfig:
