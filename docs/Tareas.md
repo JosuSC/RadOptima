@@ -43,7 +43,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
 | pendiente | T-013 | Métricas de exactitud: *dose score*, *DVH score* y error por estructura, comprobadas contra el código oficial | T-006, T-007, T-008 | Por asignar | [C6](../.sdd/03-contratos.md#c6-métricas), guía §3.3 |
-| pendiente | T-014 | U-Net 3D con dropout, y guardado y carga de checkpoints | T-006 | Por asignar | Guía §3.1 |
+| hecha | T-014 | U-Net 3D con dropout, y guardado y carga de checkpoints | T-006 | Ronald | [SPEC-006](../.sdd/specs/006-unet3d.md), guía §3.1 |
 | pendiente | T-015 | Bucle de entrenamiento: pérdida, precisión mixta, reanudación, selección en validación y registro en MLflow | T-010, T-013, T-014 | Por asignar | Guía §3.2, [C7](../.sdd/03-contratos.md#c7-runrecord-y-runtracker) |
 | pendiente | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decide si el ensemble tiene 3 o 5 redes ([D4](../.sdd/09-decisiones.md#d4)) | T-009, T-015 | **Ronald** (mejor portátil) | Guía §3.4 |
 | pendiente | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Por asignar | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |

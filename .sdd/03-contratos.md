@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.3 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.4 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -53,10 +53,10 @@ Lo construye `data` a partir de un `PatientSample`, como `ndarray` de NumPy; `tr
 | Canal | Contenido | Normalización |
 |---|---|---|
 | 1 | TC | Recortada a [0, 4095], como recomienda OpenKBP, y escalada a [0, 1] (`dataset.ct_clip`) |
-| 2 | Mapa de PTV | En cada vóxel, la prescripción del PTV que lo contiene (70, 63 o 56 Gy), dividida entre 70; 0 fuera de los PTV. En OpenKBP los PTV no se solapan |
+| 2 | Mapa de PTV | En cada vóxel, la prescripción del PTV que lo contiene (70, 63 o 56 Gy), dividida entre 70; 0 fuera de los PTV. Si dos PTV comparten un vóxel, vale la mayor (en OpenKBP pasa en 3 vóxeles) |
 | 3–9 | Una máscara binaria por órgano de riesgo, en el orden de `dataset.oars` | 0 o 1; todo el canal en 0 si el órgano falta |
 
-- **Salida:** la dosis dividida entre 70 Gy (`dataset.dose_scale_gy`). Se deshace la normalización antes de crear una `DosePrediction`.
+- **Salida:** la dosis dividida entre 70 Gy (`dataset.dose_scale_gy`). La red no limita su salida ([SPEC-006](specs/006-unet3d.md)): al deshacer la normalización, los valores negativos se ponen a 0, y también todo lo que queda fuera de la región válida, antes de crear una `DosePrediction`.
 - **Volteo izquierda–derecha:** invierte el segundo eje espacial (`dataset.mirror_axis`) e intercambia los canales de `RightParotid` y `LeftParotid` (`dataset.mirrored_pairs`), tanto al aumentar datos como en TTA.
 - Si cambia el orden o el número de canales, cambian `model.in_channels` y la versión MAJOR de este contrato.
 
@@ -176,3 +176,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.1 | 2026-12-25 | Borrador inicial (T-004) |
 | v0.2 | 2026-12-25 | C1: `ct_hu` pasa a `ct`. C2: recorte de la TC a [0, 4095] y eje del volteo. C3: 0 fuera de la región válida (T-007, [SPEC-002](specs/002-tipos-compartidos.md)) |
 | v0.3 | 2026-12-25 | C2: `data` entrega el tensor como `ndarray`; PyTorch no se usa fuera de `models`, `training`, `uncertainty` y `seeding` (T-006) |
+| v0.4 | 2026-12-25 | C2: qué valor lleva el mapa de PTV si dos se solapan (T-009), y los valores negativos de la red se ponen a 0 al deshacer la normalización (T-014, [SPEC-006](specs/006-unet3d.md)) |
