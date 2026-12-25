@@ -36,6 +36,7 @@ uv run pre-commit install     # activa las comprobaciones antes de cada commit
 | Revisar el estilo | `uv run ruff check .` y `uv run ruff format .` |
 | Comprobar las reglas entre módulos | `uv run lint-imports` |
 | Ver la configuración de un experimento | `uv run radoptima config seed=1 uncertainty=mc_dropout` |
+| Descargar OpenKBP (536 MB; si se corta, repetirlo) | `uv run radoptima fetch` |
 | Ver los experimentos registrados | `uvx mlflow@3.19.0 ui --backend-store-uri sqlite:///mlruns/mlflow.db` |
 
 Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).

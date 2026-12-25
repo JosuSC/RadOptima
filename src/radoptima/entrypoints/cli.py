@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Annotated
 
@@ -10,6 +11,10 @@ from hydra import compose, initialize_config_dir
 from omegaconf import DictConfig, OmegaConf
 
 import radoptima
+from radoptima.data.fetch import DownloadError, fetch_openkbp, verify_openkbp
+
+Overrides = Annotated[list[str] | None, typer.Argument(help="Por ejemplo: seed=1")]
+ConfigDir = Annotated[Path, typer.Option(help="Carpeta de configuración")]
 
 app = typer.Typer(no_args_is_help=True, help="RadOptima: predicción de dosis con incertidumbre.")
 
@@ -28,8 +33,24 @@ def version() -> None:
 
 @app.command()
 def config(
-    overrides: Annotated[list[str] | None, typer.Argument(help="Por ejemplo: seed=1")] = None,
-    config_dir: Annotated[Path, typer.Option(help="Carpeta de configuración")] = Path("configs"),
+    overrides: Overrides = None,
+    config_dir: ConfigDir = Path("configs"),
 ) -> None:
     """Muestra la configuración completa que usaría un experimento."""
     typer.echo(OmegaConf.to_yaml(load_config(config_dir, overrides or []), resolve=True))
+
+
+@app.command()
+def fetch(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")) -> None:
+    """Descarga OpenKBP y comprueba que está completo. Si se corta, repítelo y continúa."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    settings = load_config(config_dir, overrides or [])
+    dataset = settings.dataset
+    target = Path(settings.paths.data) / "raw" / "open-kbp"
+    try:
+        fetch_openkbp(target, dataset.repo, dataset.revision)
+        verify_openkbp(target, dataset.revision, dataset.splits)
+    except DownloadError as error:
+        typer.echo(f"Descarga incompleta: {error}", err=True)
+        raise typer.Exit(1) from error
+    typer.echo(f"OpenKBP completo en {target}: {dict(dataset.splits)}")
