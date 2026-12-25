@@ -26,9 +26,16 @@ Los detalles están en [`.sdd/07-flujo-git.md`](.sdd/07-flujo-git.md).
 Hace falta [uv](https://docs.astral.sh/uv/getting-started/installation/) (en Windows: `winget install astral-sh.uv`) y Python 3.11, 3.12 o 3.13.
 
 ```bash
-uv sync                       # crea el entorno con las versiones exactas
+uv sync --extra cpu           # crea el entorno con las versiones exactas
 uv run pre-commit install     # activa las comprobaciones antes de cada commit
 ```
+
+El extra elige la variante de PyTorch, y hay que repetirlo cada vez que se ejecute `uv sync`; `uv run` no lo necesita:
+
+| Extra | Para quién | Descarga de PyTorch en Windows |
+|---|---|---|
+| `cpu` | Todo el equipo | 124 MB |
+| `cuda` | Solo quien entrena con una GPU de NVIDIA | 2,0 GB |
 
 | Para | Comando |
 |---|---|
@@ -42,5 +49,11 @@ uv run pre-commit install     # activa las comprobaciones antes de cada commit
 Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
 
 ## Entrenar con GPU
+
+Con `uv sync --extra cuda` instalado, esto debe responder `True`:
+
+```bash
+uv run python -c "import torch; print(torch.cuda.is_available())"
+```
 
 El entrenamiento principal lo hace Ronald en su portátil, y las redes del ensemble se pueden repartir en Kaggle ([ADR-012](.sdd/09-decisiones.md#adr-012)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.

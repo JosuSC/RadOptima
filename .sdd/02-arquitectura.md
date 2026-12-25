@@ -112,8 +112,9 @@ flowchart TB
 | — | `seeding`, `tracking` | Solo librerías externas | Ningún otro módulo del paquete |
 
 Consecuencias que importan:
-- `evaluation` no conoce `models` ni `data`: mide igual cualquier predicción, venga del método que venga (QA-2). Cuando se añada PyTorch (T-006), se prohíbe también `torch` en `evaluation` y en `contracts`.
+- `evaluation` no conoce `models` ni `data`: mide igual cualquier predicción, venga del método que venga (QA-2).
 - `data` y `models` no se conocen: la red recibe tensores, no pacientes.
+- PyTorch solo se usa en `models`, `training`, `uncertainty` y `seeding`. Los datos, las métricas y las figuras trabajan con NumPy.
 - `training` y `uncertainty` no se conocen: los checkpoints se guardan y se cargan con funciones de `models`.
 - `import-linter` hace cumplir la regla en la CI (ver [§10](#10-funciones-de-aptitud)).
 
@@ -128,7 +129,7 @@ Consecuencias que importan:
 | `uncertainty` | MC Dropout, deep ensemble y TTA; escalado de `σ` y predicción conformal | C3, C4, C5 | 3 |
 | `evaluation` | *Dose score*, *DVH score* y error por estructura; correlación, calibración, curvas de rechazo, AUROC, respuesta a perturbaciones y pruebas estadísticas | C6 | 4 |
 | `reporting` | Tablas y figuras del informe (guía, §5.4 y §5.5) | C6 | 4 |
-| `seeding` | Fija las semillas de Python, NumPy y, desde T-006, PyTorch | — | — |
+| `seeding` | Fija las semillas de Python, NumPy y PyTorch | — | — |
 | `tracking` | Interfaz `RunTracker` y su implementación en MLflow | C7 | — |
 | `entrypoints` | CLI: un comando por etapa del flujo | — | — |
 
@@ -249,12 +250,12 @@ RadOptima/
 | Necesidad | Tecnología | Estado |
 |---|---|---|
 | Lenguaje | Python, de 3.11 a 3.13 | Decidido |
-| Redes neuronales | PyTorch, con CUDA donde se entrena y CPU en la CI | Decidido ([ADR-010](09-decisiones.md#adr-010)) |
+| Redes neuronales | PyTorch 2.14, la misma versión en todos los equipos: `cuda` (CUDA 13.0) donde se entrena y `cpu` en el resto y en la CI | Decidido ([ADR-010](09-decisiones.md#adr-010)) |
 | Transformaciones 3D | MONAI | Opcional, solo si ahorra tiempo ([ADR-010](09-decisiones.md#adr-010)) |
 | Carga y métricas de OpenKBP | Código oficial del repositorio de OpenKBP, con pandas | Decidido ([ADR-007](09-decisiones.md#adr-007)) |
 | Cálculo numérico y estadística | NumPy y SciPy (Spearman, Wilcoxon) | Decidido |
-| AUROC | scikit-learn | Propuesto |
-| Figuras | Matplotlib | Propuesto |
+| AUROC | scikit-learn | Instalado (T-006) |
+| Figuras | Matplotlib | Instalado (T-006) |
 | Configuración | Hydra | Decidido ([ADR-004](09-decisiones.md#adr-004)) |
 | Experimentos | MLflow local | Decidido ([ADR-004](09-decisiones.md#adr-004)) |
 | Calidad | pytest, ruff, import-linter, pre-commit y GitHub Actions | Decidido |

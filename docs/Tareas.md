@@ -25,7 +25,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-003 | Esqueleto del código, con tests, lint y CI | — | Josué y Ronald | [SPEC-001](../.sdd/specs/001-esqueleto.md) |
 | en revisión | T-004 | Especificación del proyecto: revisarla entre todos en el [pull request](https://github.com/JosuSC/RadOptima/pull/5) y fusionarla. **Hasta que esté en `main`, nadie más empieza a programar** | — | Ronald; la revisan todos | [`.sdd/`](../.sdd/README.md) |
 | hecha | T-005 | Decidir los ejes, los métodos, dónde se entrena y el calendario | — | Ronald | [Decisiones](../.sdd/09-decisiones.md) |
-| pendiente | T-006 | Añadir PyTorch y las demás librerías (pandas, scikit-learn, Matplotlib). En la CI y en los equipos sin GPU, la versión de CPU | T-004 | Por asignar | [Stack](../.sdd/02-arquitectura.md#13-stack) |
+| hecha | T-006 | Añadir PyTorch y las demás librerías (pandas, scikit-learn, Matplotlib). En la CI y en los equipos sin GPU, la versión de CPU | T-004 | Ronald | [Stack](../.sdd/02-arquitectura.md#13-stack), [README](../README.md#puesta-en-marcha) |
 | hecha | T-007 | Tipos de datos compartidos: `PatientSample` y `DosePrediction`, con su guardado en disco, y un paciente sintético para los tests | T-004 | Ronald | [SPEC-002](../.sdd/specs/002-tipos-compartidos.md), [C1](../.sdd/03-contratos.md#c1-patientsample), [C3](../.sdd/03-contratos.md#c3-doseprediction) |
 
 ## Fase 1: datos (28 al 31 de diciembre)

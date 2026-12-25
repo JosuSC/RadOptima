@@ -14,7 +14,7 @@ El equipo va a programar en paralelo. Hace falta un paquete instalable, con los 
 
 ## 2. Comportamiento esperado
 
-- `uv sync` deja el mismo entorno en cualquier equipo.
+- `uv sync --extra cpu` deja el mismo entorno en cualquier equipo; con GPU de NVIDIA se usa `--extra cuda`.
 - `uv run pytest`, `uv run ruff check .` y `uv run lint-imports` comprueban el código en segundos y sin datos reales.
 - `uv run radoptima config seed=1` muestra la configuración completa de Hydra con los cambios pedidos.
 - Cada PR a `main` ejecuta lo mismo en Linux y Windows.

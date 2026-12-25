@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.2 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.3 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -22,7 +22,7 @@ Un contrato define **qué** intercambian dos módulos, no **cómo** se implement
 - **Identificadores de paciente:** los de OpenKBP (por ejemplo, `pt_201`).
 - **Región válida:** `possible_dose_mask`. Toda pérdida y toda métrica se calcula dentro de ella.
 - **Inmutabilidad:** los objetos de contrato no se modifican después de crearlos; se crean copias.
-- **Dependencias:** los tipos de C1, C3 y C6 viven en `contracts` y solo usan NumPy ([SPEC-002](specs/002-tipos-compartidos.md)). PyTorch solo aparece en `models`, `training` y `uncertainty`.
+- **Dependencias:** los tipos de C1, C3 y C6 viven en `contracts` y solo usan NumPy ([SPEC-002](specs/002-tipos-compartidos.md)). PyTorch solo aparece en `models`, `training`, `uncertainty` y `seeding`; lo comprueba `import-linter`.
 
 ## C1 `PatientSample`
 
@@ -48,7 +48,7 @@ Todo lo que se sabe de un paciente.
 
 ## C2 Tensor de entrada y salida de la red
 
-Lo construye `data` a partir de un `PatientSample`. Las constantes viven en la configuración (`configs/dataset/openkbp.yaml`), no en el código.
+Lo construye `data` a partir de un `PatientSample`, como `ndarray` de NumPy; `training` y `uncertainty` lo pasan a PyTorch. Las constantes viven en la configuración (`configs/dataset/openkbp.yaml`), no en el código.
 
 | Canal | Contenido | Normalización |
 |---|---|---|
@@ -175,3 +175,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 |---|---|---|
 | v0.1 | 2026-12-25 | Borrador inicial (T-004) |
 | v0.2 | 2026-12-25 | C1: `ct_hu` pasa a `ct`. C2: recorte de la TC a [0, 4095] y eje del volteo. C3: 0 fuera de la región válida (T-007, [SPEC-002](specs/002-tipos-compartidos.md)) |
+| v0.3 | 2026-12-25 | C2: `data` entrega el tensor como `ndarray`; PyTorch no se usa fuera de `models`, `training`, `uncertainty` y `seeding` (T-006) |

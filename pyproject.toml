@@ -4,16 +4,24 @@ version = "0.1.0"
 description = "Predicción de la dosis 3D de radioterapia con estimación de incertidumbre"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
-# PyTorch y las librerías de las fases 1 a 4 se añaden en T-006 (ADR-008)
 dependencies = [
     "hydra-core>=1.3",
+    "matplotlib>=3.9",
     "mlflow-skinny>=2.20",
     "numpy>=1.26",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
     "scipy>=1.13",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "typer>=0.12",
 ]
+
+# PyTorch se elige al crear el entorno: `uv sync --extra cpu` o `uv sync --extra cuda` (T-006).
+# La versión es la misma en los dos para que los resultados se puedan comparar
+[project.optional-dependencies]
+cpu = ["torch>=2.14.1,<2.15"]
+cuda = ["torch>=2.14.1,<2.15"]
 
 [project.scripts]
 radoptima = "radoptima.entrypoints.cli:app"
@@ -35,6 +43,23 @@ packages = ["src/radoptima"]
 
 [tool.uv]
 default-groups = ["dev"]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -101,3 +126,16 @@ name = "contratos y métricas no dependen de herramientas"
 type = "forbidden"
 source_modules = ["radoptima.contracts", "radoptima.evaluation"]
 forbidden_modules = ["hydra", "mlflow", "typer"]
+
+# Datos, métricas y figuras trabajan con NumPy (convenciones de .sdd/03-contratos.md)
+[[tool.importlinter.contracts]]
+name = "PyTorch solo en modelos, entrenamiento e incertidumbre"
+type = "forbidden"
+source_modules = [
+    "radoptima.contracts",
+    "radoptima.data",
+    "radoptima.evaluation",
+    "radoptima.reporting",
+    "radoptima.tracking",
+]
+forbidden_modules = ["torch"]
