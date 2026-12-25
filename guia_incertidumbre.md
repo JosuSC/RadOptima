@@ -105,7 +105,7 @@ Todo el proyecto gira alrededor de **producir** esa incertidumbre (Fase 3) y **d
 
    | Canal | Contenido |
    |---|---|
-   | 1 | TC normalizada (p. ej., recortar a [-1000, 1500] HU y escalar a [0, 1]) |
+   | 1 | TC normalizada (recortar a [0, 4095], como recomienda OpenKBP, y escalar a [0, 1]; en sus datos el aire vale 0 y no −1000) |
    | 2 | Mapa de PTV con el valor de su prescripción (70, 63 o 56) normalizado |
    | 3–9 | Una máscara binaria por cada OAR (en cero si falta) |
 

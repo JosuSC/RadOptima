@@ -23,16 +23,16 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-001 | Documentación del proyecto (`.sdd/`), flujo de ramas y plantilla de pull request | — | Josué | [ADR-001](../.sdd/09-decisiones.md#adr-001), [ADR-002](../.sdd/09-decisiones.md#adr-002) |
 | hecha | T-002 | Proteger los datos para que nunca se suban a git | — | Josué | [Reglas de datos](../.sdd/04-datos.md#reglas-de-manejo-de-datos) |
 | hecha | T-003 | Esqueleto del código, con tests, lint y CI | — | Josué y Ronald | [SPEC-001](../.sdd/specs/001-esqueleto.md) |
-| en curso | T-004 | Especificación del proyecto: subirla, abrir el pull request, revisarla entre todos y fusionarla. **Hasta que esté en `main`, nadie más empieza a programar** | — | Ronald; la revisan todos | [`.sdd/`](../.sdd/README.md) |
+| en revisión | T-004 | Especificación del proyecto: revisarla entre todos en el [pull request](https://github.com/JosuSC/RadOptima/pull/5) y fusionarla. **Hasta que esté en `main`, nadie más empieza a programar** | — | Ronald; la revisan todos | [`.sdd/`](../.sdd/README.md) |
 | hecha | T-005 | Decidir los ejes, los métodos, dónde se entrena y el calendario | — | Ronald | [Decisiones](../.sdd/09-decisiones.md) |
 | pendiente | T-006 | Añadir PyTorch y las demás librerías (pandas, scikit-learn, Matplotlib). En la CI y en los equipos sin GPU, la versión de CPU | T-004 | Por asignar | [Stack](../.sdd/02-arquitectura.md#13-stack) |
-| pendiente | T-007 | Tipos de datos compartidos: `PatientSample` y `DosePrediction`, con su guardado en disco, y un paciente sintético para los tests | T-004 | Por asignar | [C1](../.sdd/03-contratos.md#c1-patientsample), [C3](../.sdd/03-contratos.md#c3-doseprediction) |
+| en curso | T-007 | Tipos de datos compartidos: `PatientSample` y `DosePrediction`, con su guardado en disco, y un paciente sintético para los tests | T-004 | Ronald | [SPEC-002](../.sdd/specs/002-tipos-compartidos.md), [C1](../.sdd/03-contratos.md#c1-patientsample), [C3](../.sdd/03-contratos.md#c3-doseprediction) |
 
 ## Fase 1: datos (28 al 31 de diciembre)
 
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
-| pendiente | T-008 | Descargar OpenKBP (536 MB) en `data/raw/open-kbp/` y comprobar que están los 340 pacientes. **Se puede hacer ya** | — | Ronald, y quien necesite los datos | [Datos](../.sdd/04-datos.md) |
+| en curso | T-008 | Descargar OpenKBP (536 MB) y comprobar que están los 340 pacientes, con `uv run radoptima fetch`. **Se puede hacer ya** | — | Ronald, y quien necesite los datos | [Datos](../.sdd/04-datos.md) |
 | pendiente | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras | T-006, T-007, T-008 | Por asignar | Guía §2.2 |
 | pendiente | T-010 | Tensor de entrada, normalización y aumento de datos (al voltear se intercambian las parótidas) | T-006, T-007 | Por asignar | [C2](../.sdd/03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red), guía §2.2 |
 | pendiente | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Por asignar | Guía §2.2 |

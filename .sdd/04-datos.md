@@ -32,6 +32,10 @@ No hace falta la matriz de influencia ni ningún motor de dosis: el proyecto no 
 ### Lo que hay que tener en cuenta
 
 - **Las dosis no son clínicas.** Vienen de planes generados por un método automático entrenado con planes clínicos (estado del arte, Tabla 1). Los resultados no se pueden presentar como una validación clínica (riesgo R-07).
+- **La TC no está en unidades Hounsfield estándar.** El aire vale 0 y el tejido blando, unos 1000. Hay imágenes de 12 y de 16 bits, y OpenKBP recomienda recortarlas a [0, 4095].
+- **El eje izquierda–derecha es el segundo** (`axis=1`). Se comprobó con la posición de las parótidas en cinco pacientes.
+- **La región válida es pequeña:** entre el 4 y el 11 % del volumen en esos cinco pacientes. Fuera de ella la dosis es siempre 0.
+- **Los PTV no se solapan,** y puede faltar PTV63, o PTV63 y PTV56.
 - **Faltan estructuras.** No todos los pacientes tienen todos los órganos. El canal del que falta va en cero (C2), el código de métricas no debe fallar y los pacientes con estructuras faltantes sirven como casos raros naturales en las pruebas fuera de distribución (guía, §4.2.3).
 - **Un solo sitio y una sola técnica:** cabeza y cuello con IMRT. La generalización a otros sitios queda fuera de alcance.
 - **El análisis exploratorio** (T-011) cuenta cuántos pacientes tienen cada estructura y describe la dosis y el volumen de los PTV. Sus resultados se añaden aquí.
@@ -46,7 +50,7 @@ No hace falta la matriz de influencia ni ningún motor de dosis: el proyecto no 
 ## Reglas de manejo de datos
 
 1. Los datos viven solo en `data/`: el repositorio de OpenKBP se clona en `data/raw/open-kbp/` y los casos preparados van a `data/processed/`. Los checkpoints van a `checkpoints/` y los resultados a `results/`. Las tres carpetas están en `.gitignore` y **nunca** se suben al repositorio, ni siquiera como muestras.
-2. La etapa `fetch` registra la revisión (commit) de OpenKBP que se descargó, y esa revisión se fija en `configs/dataset/openkbp.yaml`.
+2. OpenKBP se descarga con `uv run radoptima fetch`, en la revisión fijada en `configs/dataset/openkbp.yaml`. Va paciente a paciente: si se corta, se repite el mismo comando y continúa. Al terminar comprueba que no falta ni ha cambiado ningún archivo.
 3. Se usa la **división oficial** 200/40/100. El test no se toca hasta la evaluación final, y todo ajuste se hace en validación ([P7](00-constitucion.md)).
 4. Se usan el cargador y las métricas oficiales, para que los números sean comparables con el desafío.
 5. Se respeta la licencia de OpenKBP y no se redistribuyen datos ni derivados.

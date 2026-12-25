@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.1 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.2 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -17,12 +17,12 @@ Un contrato define **qué** intercambian dos módulos, no **cómo** se implement
 ## Convenciones generales
 
 - **Unidades:** dosis en Gy, tamaño de vóxel en mm y volúmenes en cm³. Dentro de la red se trabaja normalizado, pero todo lo que sale de `uncertainty` está en Gy.
-- **Rejilla:** todos los volúmenes de un paciente comparten la forma de OpenKBP (128 × 128 × 128) y el orden de ejes de su cargador oficial.
-- **Nombres de estructuras:** los de OpenKBP: `PTV70`, `PTV63`, `PTV56`, `Brainstem`, `SpinalCord`, `RightParotid`, `LeftParotid`, `Esophagus`, `Larynx` y `Mandible`. Se comprueban contra el código oficial en T-009.
+- **Rejilla:** todos los volúmenes de un paciente comparten la forma de OpenKBP (128 × 128 × 128) y el orden de ejes de su cargador oficial. El eje **izquierda–derecha es el segundo** (`axis=1`), y la parótida derecha está en los índices menores.
+- **Nombres de estructuras:** los de OpenKBP: `PTV70`, `PTV63`, `PTV56`, `Brainstem`, `SpinalCord`, `RightParotid`, `LeftParotid`, `Esophagus`, `Larynx` y `Mandible`, iguales que en su código oficial.
 - **Identificadores de paciente:** los de OpenKBP (por ejemplo, `pt_201`).
 - **Región válida:** `possible_dose_mask`. Toda pérdida y toda métrica se calcula dentro de ella.
 - **Inmutabilidad:** los objetos de contrato no se modifican después de crearlos; se crean copias.
-- **Dependencias:** los tipos de C1, C3 y C6 viven en `contracts` y solo usan NumPy. PyTorch solo aparece en `models`, `training` y `uncertainty`.
+- **Dependencias:** los tipos de C1, C3 y C6 viven en `contracts` y solo usan NumPy ([SPEC-002](specs/002-tipos-compartidos.md)). PyTorch solo aparece en `models`, `training` y `uncertainty`.
 
 ## C1 `PatientSample`
 
@@ -32,7 +32,7 @@ Todo lo que se sabe de un paciente.
 |---|---|---|
 | `patient_id` | `str` | Identificador de OpenKBP |
 | `split` | `"train" \| "validation" \| "test"` | Partición oficial ([ADR-007](09-decisiones.md#adr-007)) |
-| `ct_hu` | `ndarray` `float32` (128³) | TC en unidades Hounsfield |
+| `ct` | `ndarray` `float32` (128³) | TC con los valores originales de OpenKBP: el aire vale 0 y el tejido blando, unos 1000. No son unidades Hounsfield estándar |
 | `structures` | `dict[str, ndarray]` (`bool`, 128³) | Máscara de cada estructura **presente** |
 | `dose_gy` | `ndarray` `float32` (128³) `\| None` | Dosis del plan de referencia; `None` si no está disponible |
 | `possible_dose_mask` | `ndarray` `bool` (128³) | Región donde la dosis es válida |
@@ -44,18 +44,20 @@ Todo lo que se sabe de un paciente.
 - Una estructura que falta **no aparece** en `structures`; nunca se representa con una máscara vacía. `missing_structures` devuelve las que faltan.
 - `dose_gy`, si existe, es finita y no negativa.
 
+**En disco:** `save_sample` y `load_sample`, en `data/processed/<split>/<patient_id>.npz`.
+
 ## C2 Tensor de entrada y salida de la red
 
 Lo construye `data` a partir de un `PatientSample`. Las constantes viven en la configuración (`configs/dataset/openkbp.yaml`), no en el código.
 
 | Canal | Contenido | Normalización |
 |---|---|---|
-| 1 | TC | Recortada a [−1000, 1500] HU y escalada a [0, 1] |
-| 2 | Mapa de PTV | En cada vóxel, la prescripción más alta de los PTV que lo contienen (70, 63 o 56 Gy), dividida entre 70; 0 fuera de los PTV |
+| 1 | TC | Recortada a [0, 4095], como recomienda OpenKBP, y escalada a [0, 1] (`dataset.ct_clip`) |
+| 2 | Mapa de PTV | En cada vóxel, la prescripción del PTV que lo contiene (70, 63 o 56 Gy), dividida entre 70; 0 fuera de los PTV. En OpenKBP los PTV no se solapan |
 | 3–9 | Una máscara binaria por órgano de riesgo, en el orden de `dataset.oars` | 0 o 1; todo el canal en 0 si el órgano falta |
 
 - **Salida:** la dosis dividida entre 70 Gy (`dataset.dose_scale_gy`). Se deshace la normalización antes de crear una `DosePrediction`.
-- **Volteo izquierda–derecha:** intercambia los canales de `RightParotid` y `LeftParotid` (`dataset.mirrored_pairs`), tanto al aumentar datos como en TTA.
+- **Volteo izquierda–derecha:** invierte el segundo eje espacial (`dataset.mirror_axis`) e intercambia los canales de `RightParotid` y `LeftParotid` (`dataset.mirrored_pairs`), tanto al aumentar datos como en TTA.
 - Si cambia el orden o el número de canales, cambian `model.in_channels` y la versión MAJOR de este contrato.
 
 ## C3 `DosePrediction`
@@ -75,9 +77,10 @@ La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe
 
 **Invariantes**
 - Todos los volúmenes tienen la forma de la rejilla, y `σ` es finita y no negativa.
-- Si `n_samples` es mayor que 1, existe `std_gy`.
+- `std_gy` existe si y solo si `n_samples` es mayor que 1.
+- Fuera de `possible_dose_mask`, `μ` y `σ` valen 0. Así el *dose score* oficial, que suma sobre todo el volumen, coincide con el nuestro.
 
-**En disco:** `results/predictions/<run_id>/<patient_id>.npz`, con solo los vóxeles de `possible_dose_mask` en `float32` y comprimido; al leer se reconstruyen los volúmenes completos. Así se mitiga el riesgo R-10 de la [especificación](01-especificacion.md#7-riesgos).
+**En disco:** `save_prediction` y `load_prediction`, en `results/predictions/<run_id>/<patient_id>.npz`, con solo los vóxeles de `possible_dose_mask` en `float32` y comprimido; al leer se reconstruyen los volúmenes completos. Así se mitiga el riesgo R-10 de la [especificación](01-especificacion.md#7-riesgos).
 
 ## C4 `UncertaintyMethod`
 
@@ -171,3 +174,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | Versión | Fecha | Cambio |
 |---|---|---|
 | v0.1 | 2026-12-25 | Borrador inicial (T-004) |
+| v0.2 | 2026-12-25 | C1: `ct_hu` pasa a `ct`. C2: recorte de la TC a [0, 4095] y eje del volteo. C3: 0 fuera de la región válida (T-007, [SPEC-002](specs/002-tipos-compartidos.md)) |
