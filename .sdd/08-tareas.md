@@ -41,7 +41,7 @@ Fuente única del backlog. El orden y las fechas están en la [lista de tareas](
 | T-033 | Revisar y fusionar los pull requests del equipo | pendiente | Josué | — | [Flujo de git](07-flujo-git.md) |
 | T-034 | Búsqueda sobre unos 60 pacientes de entrenamiento | pendiente | Sin asignar | T-022, T-027 | [ADR-009](09-decisiones.md#adr-009), [ADR-015](09-decisiones.md#adr-015) |
 | T-035 | Informe final | pendiente | Sin asignar | T-031 | [Lista de tareas](../docs/Tareas.md) |
-| T-036 | Presentación, si la piden | pendiente | Sin asignar | T-035 | [Lista de tareas](../docs/Tareas.md) |
+| T-036 | Presentación | pendiente | Sin asignar | T-035 | [Lista de tareas](../docs/Tareas.md) |
 
 ## Cómo usar este archivo
 
@@ -51,11 +51,11 @@ Fuente única del backlog. El orden y las fechas están en la [lista de tareas](
 
 ## Si vamos con retraso
 
-Se recorta en este orden, para llegar siempre con un proyecto completo:
+El 3 de enero se comprueba si las piezas de la fase 1 están listas. Si no, se recorta en este orden, para llegar siempre con un proyecto completo:
 
 1. Ablaciones (T-032).
 2. Entorno `PlanningEnv` (T-009): la búsqueda y el modelo no lo necesitan, y B0 y B1 se ejecutarían sin él.
 3. Pacientes de la búsqueda (T-034): de 60 a 40.
 4. Refinamiento (T-012).
 
-No se recorta el evaluador, el solver, la búsqueda, el modelo, la evaluación en test ni el informe.
+No se recorta el evaluador, el solver, la búsqueda, el modelo, la comparación con ECHO, la evaluación en test ni el informe.

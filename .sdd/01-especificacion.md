@@ -75,15 +75,19 @@ Es la vía (ii) del estado del arte, «imitando o superando al planificador», a
 
 ## 6. Criterios de aceptación del proyecto
 
-> **Estado:** propuesta, pendiente de validación del equipo.
+Hay dos niveles ([ADR-017](09-decisiones.md#adr-017)). Todo se mide en el conjunto de test y con varias semillas.
 
-El proyecto se considera exitoso si, en el conjunto de test y con varias semillas:
+**Obligatorio.** El proyecto es un éxito si cumple los tres:
 
-- **CA-01:** el agente cumple un porcentaje de criterios clínicos **no inferior** al de la plantilla del protocolo, con una diferencia estadísticamente significativa a su favor en al menos una métrica clave.
+- **CA-01:** el agente obtiene una puntuación `S` **mayor que la plantilla** del protocolo, con diferencia estadísticamente significativa, y no incumple más criterios clínicos que ella.
 - **CA-02:** el agente llega a un plan aceptable con **menos reoptimizaciones** que el controlador por reglas.
 - **CA-03:** todos los resultados del informe se pueden regenerar desde el repositorio (RNF-01).
 
-Los umbrales numéricos se fijarán tras la prueba de factibilidad (T-004) y se registrarán como ADR.
+**Aspiración.** Si no se alcanza, el proyecto sigue siendo un éxito, pero la hipótesis se cumple solo en parte:
+
+- **CA-04:** el agente **iguala o supera el plan de referencia ECHO** en una comparación justa (R-11).
+
+Falta fijar, antes de mirar el test, qué se considera «aceptable» en CA-02 e «igualar» en CA-04. Se registrará como ADR.
 
 ## 7. Riesgos
 

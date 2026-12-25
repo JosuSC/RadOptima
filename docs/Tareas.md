@@ -17,16 +17,17 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 - [x] Redactar el borrador de la nueva sección 9 del estado del arte (parte de T-003)
 - [x] Prueba de factibilidad: tiempo por plan, tamaño de los datos y cuánto importan los pesos (parte de T-004)
 - [x] **T-005** Definir la puntuación `S` de un plan
+- [x] Precisar la hipótesis 2 y decidir cuándo el proyecto es un éxito
 - [x] Preparar el cuaderno de Google Colab para medir pacientes
 - [x] Medir cinco de los ocho pacientes extra: pulmón 130 y próstata 54, 65, 68 y 103
 
 ## Fase 0: cerrar las decisiones (hasta el 27 de diciembre)
 
-- [ ] Confirmar el día exacto de entrega y qué se entrega: formato del informe, presentación y código
+- [ ] Confirmar el día exacto de entrega, el formato del informe y la duración de la presentación
 - [ ] Preparar el entorno de cada integrante: acceso al repositorio, rama propia, pruebas en local y GPU en Colab
 - [ ] **T-004** Terminar la prueba de factibilidad: medir en Colab pulmón 13, 69 y 121, y proponer el sitio anatómico
 - [ ] **T-002** Elegir el sitio anatómico: pulmón o próstata
-- [ ] Validar los [criterios de éxito del proyecto](../.sdd/01-especificacion.md#6-criterios-de-aceptación-del-proyecto) y fijar sus umbrales numéricos
+- [ ] Fijar los umbrales numéricos de los [criterios de éxito](../.sdd/01-especificacion.md#6-criterios-de-aceptación-del-proyecto)
 - [ ] **T-003** Revisar la nueva sección 9 y pasarla al documento original del estado del arte
 - [ ] **T-019** Ampliar los contratos: posición y volumen de los vóxeles, y varios planes por llamada al solver
 - [ ] **T-018** Prueba de límites: ver si conviene ajustar también los límites de dosis, además de los pesos
@@ -41,6 +42,7 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 - [ ] **T-025** Comprobar que los dos solvers dan resultados equivalentes
 - [ ] **T-026** Búsqueda bayesiana de pesos por paciente (línea base B2)
 - [ ] **T-028** Rasgos anatómicos: volúmenes, solapes y distancias
+- [ ] Decidir el 3 de enero si hay que [recortar el alcance](../.sdd/08-tareas.md#si-vamos-con-retraso)
 
 ## Fase 2: unirlas y buscar los mejores pesos (4 al 9 de enero)
 
@@ -75,7 +77,7 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
   - [ ] Limitaciones y conclusiones
 - [ ] Regenerar todos los resultados desde cero en otro equipo
 - [ ] Revisar el informe completo entre todos
-- [ ] **T-036** Preparar y ensayar la presentación, si la piden
+- [ ] **T-036** Preparar y ensayar la presentación
 - [ ] Comprobar que el repositorio no contiene datos de pacientes ni claves
 - [ ] **T-033** Revisar y fusionar los últimos pull requests en `main` (se hace durante todo el proyecto)
 - [ ] Crear la versión `v1.0`
