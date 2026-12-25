@@ -3,14 +3,14 @@
 | Campo | Valor |
 |---|---|
 | Estado | `implementada` |
-| Autor(es) | Josué + Claude |
-| Fecha | 2026-12-23 |
-| Tareas | T-006 |
-| Contratos afectados | Ninguno: implementa los tipos de C1–C5 y los puertos P1–P6 en la versión v0.2 |
+| Autor(es) | Josué, Ronald + Claude |
+| Fecha | 2026-12-25 |
+| Tareas | T-003 |
+| Contratos afectados | Ninguno: implementa la interfaz `RunTracker` de C7 |
 
 ## 1. Contexto y motivación
 
-Cinco personas van a programar en paralelo. Hace falta un paquete instalable, con las capas de la [arquitectura](../02-arquitectura.md) ya marcadas y una CI que avise si alguien rompe algo.
+El equipo va a programar en paralelo. Hace falta un paquete instalable, con los módulos de la [arquitectura](../02-arquitectura.md) ya marcados y una CI que avise si alguien rompe algo.
 
 ## 2. Comportamiento esperado
 
@@ -21,29 +21,29 @@ Cinco personas van a programar en paralelo. Hace falta un paquete instalable, co
 
 ## 3. Fuera de alcance
 
-Adaptador de datos (T-007), evaluador (T-008), entorno (T-009), solver rápido (T-015), etapas DVC (T-022) y solver de referencia (T-024).
+PyTorch y las librerías de las fases (T-006), carga de datos (T-009), red (T-014), entrenamiento (T-015), métricas (T-013 y T-023) y métodos de incertidumbre (T-018 a T-020 y T-024).
 
 ## 4. Contratos afectados
 
-Ninguno. Los contratos se validan al crear los objetos: un `Case` mal formado no llega a existir.
+Ninguno. Los contratos se validan al crear los objetos: un `PatientSample` mal formado no llega a existir.
 
 ## 5. Criterios de aceptación
 
 - [x] CA-1: los tests, el lint y las reglas entre capas pasan en local.
 - [x] CA-2: una importación prohibida entre capas hace fallar `lint-imports`.
 - [x] CA-3: `RunTracker` guarda configuración, commit, métricas y artefactos en local.
-- [x] CA-4: la CI pasa en Linux y Windows (comprobado en el pull request del 2026-12-24).
+- [ ] CA-4: la CI pasa en Linux y Windows (se comprueba en el pull request de T-004).
 
 ## 6. Plan técnico
 
-- Dependencias por grupos: `dev` (por defecto), `data` (DVC) y `feasibility` (PortPy). Así la CI solo instala lo que usa.
+- Dependencias del paquete en `dependencies` y herramientas de desarrollo en el grupo `dev` (por defecto).
 - MLflow guarda en SQLite dentro de `mlruns/` y se instala en su versión reducida (`mlflow-skinny`). La interfaz web se abre aparte (ver el [README](../../README.md)).
 
 ## 7. Tareas
 
 | ID | Tarea | Responsable |
 |---|---|---|
-| T-006 | Esqueleto | Josué + Claude |
+| T-003 | Esqueleto | Josué, Ronald + Claude |
 
 ## 8. Riesgos
 
@@ -57,4 +57,4 @@ Tests de contrato y de integración, y una importación prohibida introducida a 
 
 ## 10. Referencias
 
-[ADR-005](../09-decisiones.md#adr-005), [ADR-007](../09-decisiones.md#adr-007), [ADR-012](../09-decisiones.md#adr-012).
+[ADR-004](../09-decisiones.md#adr-004), [ADR-005](../09-decisiones.md#adr-005), [ADR-008](../09-decisiones.md#adr-008).

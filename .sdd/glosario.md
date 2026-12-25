@@ -4,55 +4,75 @@
 
 | Término | Definición |
 |---|---|
-| **GTV / CTV / PTV** | Volumen tumoral macroscópico; volumen blanco clínico, que incluye la enfermedad microscópica; y volumen blanco de planificación, que es el CTV más un margen por incertidumbres |
-| **OAR** | Órgano de riesgo: tejido sano cuya dosis debe limitarse |
-| **Prescripción** | Dosis total y número de fracciones indicados para el PTV |
+| **GTV / CTV / PTV** | Volumen tumoral macroscópico; volumen blanco clínico, que incluye la enfermedad microscópica; y volumen blanco de planificación, que es el CTV más un margen por incertidumbres. En OpenKBP hay tres PTV: PTV70, PTV63 y PTV56, según su prescripción en Gy |
+| **OAR** | Órgano de riesgo: tejido sano cuya dosis debe limitarse. En OpenKBP: tronco encefálico, médula espinal, parótidas, laringe, esófago y mandíbula |
+| **Prescripción** | Dosis total indicada para un volumen blanco |
 | **DVH** | Histograma dosis-volumen: la fracción del volumen de una estructura que recibe al menos cada nivel de dosis |
 | **Dx% (por ejemplo, D95)** | Dosis mínima que recibe el x % más irradiado del volumen |
+| **D0.1cc** | Dosis mínima que recibe el 0,1 cm³ más irradiado: una dosis máxima robusta |
 | **VyGy (por ejemplo, V20)** | Fracción del volumen que recibe al menos y Gy |
 | **Dmedia / Dmáx** | Dosis media y dosis máxima de una estructura |
-| **IMRT / VMAT / IMPT** | Radioterapia de intensidad modulada, terapia volumétrica modulada en arco y terapia de protones de intensidad modulada |
-| **MLC** | Colimador multiláminas: da forma al haz |
-| **MU** | Unidades de monitor: la cantidad de radiación que entrega la máquina |
-| **Fluencia** | Intensidad del haz en cada punto de su sección |
-| **Beamlet** | Cada elemento en que se discretiza un haz; su intensidad es una variable de decisión |
-| **Matriz de influencia (`A`, dij)** | Dosis que deposita cada beamlet en cada vóxel; la dosis es `d = A·x` |
-| **TPS** | Sistema de planificación de tratamientos |
-| **Planificación inversa** | Se especifican objetivos de dosis y un optimizador calcula las intensidades |
+| **IMRT / VMAT** | Radioterapia de intensidad modulada y terapia volumétrica modulada en arco |
+| **Planificación inversa** | Se especifican objetivos de dosis y un optimizador calcula las intensidades de los haces |
 | **KBP** | Planificación basada en conocimiento: usa planes previos para predecir qué dosis es alcanzable |
-| **MCO** | Optimización multicriterio: genera un frente de Pareto de planes |
-| **Wish-list** | Lista priorizada de objetivos de un protocolo de planificación automática (Erasmus-iCycle) |
-| **ECHO** | Planificador automático jerárquico que MSK usa en la clínica; genera los planes de referencia de PortPy |
+| **Predicción de dosis 3D** | Estimar, vóxel a vóxel, la dosis que tendría un buen plan para la anatomía del paciente |
+| **Región válida** (`possible_dose_mask`) | Vóxeles donde la dosis es válida en OpenKBP, dentro del cuerpo; toda métrica se calcula en ella |
+| **TPS** | Sistema de planificación de tratamientos |
 | **Análisis gamma** | Compara dos distribuciones de dosis con tolerancias de dosis y de distancia (por ejemplo, 3 %/2 mm) |
-| **TG-263** | Informe de la AAPM que estandariza los nombres de las estructuras |
 
-## Términos de aprendizaje automático y optimización
-
-| Término | Definición |
-|---|---|
-| **Aprendizaje por imitación** | Aprender una política a partir de ejemplos de un experto; aquí, los parámetros que encuentra la búsqueda bayesiana |
-| **Aprendizaje por refuerzo (RL)** | Aprender una política por ensayo y error, maximizando una recompensa |
-| **MDP** | Proceso de decisión de Markov: estados, acciones, transiciones y recompensas |
-| **PPO / DQN** | Algoritmos de refuerzo: optimización de política proximal y red Q profunda |
-| **Búsqueda bayesiana** | Optimiza funciones costosas con un modelo sustituto y una función de adquisición |
-| **Optimización inversa** | Inferir los parámetros (por ejemplo, los pesos) bajo los cuales una solución dada es óptima |
-| **Problema de dos niveles** | Problema de optimización cuyas restricciones incluyen la solución de otro problema de optimización |
-| **No identificabilidad** | Parámetros distintos producen el mismo resultado, así que no se pueden recuperar de forma única |
-| **Fuga de datos** | Información del test que contamina el entrenamiento y hace sobrestimar el rendimiento |
-| **Warm start** | Arrancar el optimizador desde una solución previa para que converja antes |
-
-## Términos de arquitectura y herramientas
+## Predicción de dosis y aprendizaje profundo
 
 | Término | Definición |
 |---|---|
-| **Arquitectura hexagonal** | Estilo en el que el núcleo de la aplicación depende de interfaces (puertos) y no de tecnologías concretas; estas se conectan mediante adaptadores |
-| **Puerto / adaptador** | Un puerto es una interfaz que el núcleo necesita (por ejemplo, `Optimizer`); un adaptador es una implementación concreta de ese puerto (por ejemplo, el solver de CVXPY) |
-| **Raíz de composición** | El único lugar (`entrypoints`) donde se crean los adaptadores y se conectan al núcleo |
+| **U-Net 3D** | Red convolucional con un codificador que reduce la resolución, un decodificador que la recupera y conexiones directas entre niveles del mismo tamaño |
+| **Dropout** | Apagar neuronas al azar durante el entrenamiento para regularizar la red |
+| **Batch / Instance Norm** | Capas de normalización. En MC Dropout deben quedarse en modo evaluación |
+| **Dose score** | Error absoluto medio vóxel a vóxel entre la dosis predicha y la real, en Gy, dentro de la región válida (OpenKBP) |
+| **DVH score** | Error absoluto medio en las métricas DVH clínicas: dosis media y D0.1cc de los OAR, y D99, D95 y D1 de los PTV (OpenKBP) |
+| **Precisión mixta** | Entrenar con números de 16 bits donde se puede, para ahorrar memoria y tiempo de GPU |
+| **Gradient checkpointing** | Recalcular activaciones durante la retropropagación en lugar de guardarlas, para ahorrar memoria |
+| **Checkpoint** | Copia de los pesos y del estado del entrenamiento que permite reanudarlo o reutilizar el modelo |
+| **Fuga de datos** | Información del test que contamina el entrenamiento o los ajustes y hace sobrestimar el rendimiento |
+
+## Incertidumbre
+
+| Término | Definición |
+|---|---|
+| **Incertidumbre epistémica** | La del modelo: no sabe porque vio pocos casos parecidos. Se reduce con más datos |
+| **Incertidumbre aleatoria** | La de los datos: ruido o ambigüedad propia, como dos planificadores que harían planes distintos para la misma anatomía. No se reduce con más datos |
+| **`μ` / `σ`** | Media y desviación típica de varias predicciones del mismo vóxel: la predicción final y su incertidumbre |
+| **MC Dropout** | Dejar el dropout activo al predecir y repetir la predicción T veces; la variación entre pasadas mide la incertidumbre |
+| **Deep ensemble** | Varias redes idénticas entrenadas con semillas distintas; la variación entre ellas mide la incertidumbre |
+| **Bagging** | Ensemble en el que cada red se entrena con una muestra con reemplazo del conjunto de entrenamiento |
+| **TTA** | *Test-Time Augmentation*: predecir sobre versiones transformadas de la entrada y deshacer la transformación en la salida |
+| **Calibración** | Una incertidumbre está calibrada si sus intervalos contienen el valor real con la frecuencia prometida |
+| **Cobertura** | Fracción de casos en que el valor real cae dentro del intervalo |
+| **Escalado de `σ`** | Recalibrar multiplicando `σ` por un factor ajustado en validación |
+| **Predicción conformal** | Recalibrar con el cuantil de los residuos normalizados en validación; da cobertura garantizada si los casos son intercambiables |
+| **Intercambiabilidad** | Supuesto de que el orden de los casos no importa, como si fueran del mismo origen; los pacientes lo cumplen mejor que los vóxeles |
+| **Curva de rechazo** (*sparsification*) | Error de los casos restantes al descartar progresivamente los más inciertos; se compara con la curva ideal, que descarta por el error real |
+| **AUSE** | Área entre la curva de rechazo del método y la ideal: más pequeña es mejor |
+| **AUROC** | Área bajo la curva ROC: 0,5 es el azar y 1 es una separación perfecta |
+| **Fuera de distribución (OOD)** | Entradas distintas de las vistas en el entrenamiento, como anatomías raras o perturbadas |
+
+## Estadística
+
+| Término | Definición |
+|---|---|
+| **Correlación de Spearman** | Correlación entre los rangos de dos variables: mide si una crece cuando crece la otra |
+| **Prueba de Wilcoxon** | Prueba no paramétrica para comparar dos métodos con datos pareados, aquí por paciente |
+| **Corrección de Holm** | Ajusta los p-valores cuando se hacen varias comparaciones a la vez |
+| **Bootstrap** | Remuestrear con reemplazo para estimar la variabilidad de una métrica e intervalos de confianza |
+
+## Arquitectura y herramientas
+
+| Término | Definición |
+|---|---|
+| **Raíz de composición** | El único lugar (`entrypoints`) donde se conectan los módulos y se lee la configuración |
 | **Modelo C4** | Forma de describir una arquitectura por niveles: contexto, contenedores, componentes y código |
 | **ADR** | *Architecture Decision Record*: registro breve de una decisión, sus alternativas y sus consecuencias |
 | **Función de aptitud** | Comprobación automática de que el sistema sigue cumpliendo una propiedad de la arquitectura |
-| **DVC** | *Data Version Control*: versiona datos y pipelines de datos mediante hashes, sin subir los datos a git |
 | **Hydra** | Librería para componer configuraciones YAML y lanzar barridos de experimentos |
 | **MLflow** | Plataforma para registrar ejecuciones de experimentos: parámetros, métricas y artefactos |
-| **Entorno vectorizado** | Varias copias de un entorno que avanzan en paralelo para reunir experiencia más rápido |
-| **Differential testing** | Validar una implementación comparando sus resultados con los de otra que se toma como referencia |
+| **import-linter** | Herramienta que comprueba en la CI que los módulos solo importan lo que permite la arquitectura |
+| **uv** | Gestor de entornos y dependencias de Python que fija versiones exactas en `uv.lock` |

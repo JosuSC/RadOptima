@@ -22,7 +22,7 @@
 - [ ] Los tests pasan y el lint está limpio.
 - [ ] No se suben datos, resultados pesados ni credenciales.
 - [ ] Los resultados son reproducibles: la configuración y la semilla quedan registradas.
-- [ ] `.sdd/08-tareas.md` refleja el nuevo estado de la tarea.
+- [ ] `docs/Tareas.md` refleja el nuevo estado de la tarea.
 
 ## Cómo probarlo
 

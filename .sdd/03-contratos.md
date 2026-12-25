@@ -1,194 +1,162 @@
 # Contratos entre módulos
 
-> **Versión v0.4 (borrador), 2026-12-24.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
+> **Versión v0.1 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
+| ID | Contrato | Lo produce | Lo usa |
+|---|---|---|---|
+| C1 | `PatientSample` | `data` | `training`, `uncertainty`, `evaluation` |
+| C2 | Tensor de entrada y salida de la red | `data` | `models`, `training`, `uncertainty` |
+| C3 | `DosePrediction` | `uncertainty` | `evaluation`, `reporting` |
+| C4 | `UncertaintyMethod` | `uncertainty` | `entrypoints` |
+| C5 | `Recalibrator` | `uncertainty` | `entrypoints` |
+| C6 | Métricas | `evaluation` | `reporting`, `training` |
+| C7 | `RunRecord` y `RunTracker` | `tracking` | `entrypoints` |
+
 ## Convenciones generales
 
-- **Unidades:** dosis en Gy, distancias en mm, ángulos en grados (convención IEC 61217) y volúmenes en cm³.
-- **Nombres de estructuras:** nomenclatura AAPM TG-263 (por ejemplo, `PTV_70`, `Parotid_L`, `SpinalCord`). Cada adaptador traduce los nombres originales a TG-263 y conserva el original.
-- **Identificadores de caso:** `<dataset>:<id_original>` (por ejemplo, `portpy:Lung_Patient_2`).
-- **Matrices dispersas:** formato CSR de SciPy.
+- **Unidades:** dosis en Gy, tamaño de vóxel en mm y volúmenes en cm³. Dentro de la red se trabaja normalizado, pero todo lo que sale de `uncertainty` está en Gy.
+- **Rejilla:** todos los volúmenes de un paciente comparten la forma de OpenKBP (128 × 128 × 128) y el orden de ejes de su cargador oficial.
+- **Nombres de estructuras:** los de OpenKBP: `PTV70`, `PTV63`, `PTV56`, `Brainstem`, `SpinalCord`, `RightParotid`, `LeftParotid`, `Esophagus`, `Larynx` y `Mandible`. Se comprueban contra el código oficial en T-009.
+- **Identificadores de paciente:** los de OpenKBP (por ejemplo, `pt_201`).
+- **Región válida:** `possible_dose_mask`. Toda pérdida y toda métrica se calcula dentro de ella.
 - **Inmutabilidad:** los objetos de contrato no se modifican después de crearlos; se crean copias.
+- **Dependencias:** los tipos de C1, C3 y C6 viven en `contracts` y solo usan NumPy. PyTorch solo aparece en `models`, `training` y `uncertainty`.
 
-## Puertos
+## C1 `PatientSample`
 
-Los puertos son las interfaces (Protocols de Python) por las que el núcleo se comunica con el exterior ([ADR-005](09-decisiones.md#adr-005)). Toda implementación de un puerto debe pasar sus tests de contrato.
-
-| ID | Puerto | Operaciones | Implementaciones previstas |
-|---|---|---|---|
-| P1 | `DatasetAdapter` | `list_cases() -> list[str]`; `load(case_id) -> Case` | Una por dataset; de momento, PortPy |
-| P2 | `CaseStore` | `save(case, variant)`; `load(case_id, variant="full") -> Case`; `exists(case_id, variant) -> bool` | `Hdf5CaseStore`, mapeado en memoria |
-| P3 | `Optimizer` | Ver [C4](#c4-optimizer) | `CvxpyReferenceOptimizer` y `TorchProjectedGradientOptimizer` |
-| P4 | `Evaluator` | Ver [C5](#c5-evaluator) | El evaluador clínico, en `domain` |
-| P5 | `Agent` | Ver [C7](#c7-agent) | Líneas base B0–B2 y el modelo que predice θ |
-| P6 | `RunTracker` | `start_run(config, tags)`; `log_metrics(metrics, step)`; `log_artifact(path)`; `end_run(status)` | `MlflowRunTracker` |
-
-- `variant` indica la resolución del caso: `"full"` o una de las variantes que produce la etapa DVC `downsample` (por ejemplo, `"ds_2x2"`).
-- `DatasetAdapter` solo se usa dentro del pipeline de datos, en la etapa `canonicalize`. El resto del sistema lee los casos del `CaseStore`.
-
-## C1 `Case`
-
-Todo lo necesario para optimizar y evaluar un paciente.
+Todo lo que se sabe de un paciente.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `case_id` | `str` | Identificador único `<dataset>:<id>` |
-| `site` | `str` | Sitio anatómico (`lung`, `prostate`, `head_neck`, …) |
-| `prescription` | `Prescription` | Dosis total (Gy), número de fracciones y PTV de referencia |
-| `structures` | `dict[str, Structure]` | Estructuras por nombre TG-263 (ver abajo) |
-| `voxel_positions_mm` | `ndarray` (vóxeles × 3) | Centro de cada vóxel (x, y, z) en mm |
-| `influence_matrix` | `csr_matrix` (vóxeles × beamlets) | Dosis por unidad de intensidad de cada beamlet (la matriz `A`) |
-| `beams` | `list[Beam]` | Ángulos de gantry, mesa y colimador, y rango de beamlets de cada haz candidato |
-| `criteria` | `list[ClinicalCriterion]` | Criterios clínicos del protocolo (C2) |
-| `reference_plan` | `Plan \| None` | Plan de referencia, si el dataset lo trae (ECHO en PortPy, la solución en TROTS) |
-| `reference_parameters` | `PlanParameters \| None` | θ de referencia, si el dataset lo trae (los pesos de TROTS) |
-| `provenance` | `Provenance` | Dataset, versión, licencia y ruta de origen |
+| `patient_id` | `str` | Identificador de OpenKBP |
+| `split` | `"train" \| "validation" \| "test"` | Partición oficial ([ADR-007](09-decisiones.md#adr-007)) |
+| `ct_hu` | `ndarray` `float32` (128³) | TC en unidades Hounsfield |
+| `structures` | `dict[str, ndarray]` (`bool`, 128³) | Máscara de cada estructura **presente** |
+| `dose_gy` | `ndarray` `float32` (128³) `\| None` | Dosis del plan de referencia; `None` si no está disponible |
+| `possible_dose_mask` | `ndarray` `bool` (128³) | Región donde la dosis es válida |
+| `voxel_size_mm` | `tuple[float, float, float]` | Tamaño del vóxel |
 
 **Invariantes**
-- `influence_matrix.shape[1]` es igual a la suma de los beamlets de `beams`.
-- Todo índice de vóxel de `structures` es menor que `influence_matrix.shape[0]`.
-- Toda estructura citada en `criteria` existe en `structures`.
-- Todo vóxel tiene una posición finita.
+- Todos los volúmenes tienen la misma forma.
+- Los nombres de `structures` son nombres conocidos (ver las convenciones).
+- Una estructura que falta **no aparece** en `structures`; nunca se representa con una máscara vacía. `missing_structures` devuelve las que faltan.
+- `dose_gy`, si existe, es finita y no negativa.
 
-### `Structure`
+## C2 Tensor de entrada y salida de la red
 
-Todos los campos son obligatorios y se pasan por nombre.
+Lo construye `data` a partir de un `PatientSample`. Las constantes viven en la configuración (`configs/dataset/openkbp.yaml`), no en el código.
+
+| Canal | Contenido | Normalización |
+|---|---|---|
+| 1 | TC | Recortada a [−1000, 1500] HU y escalada a [0, 1] |
+| 2 | Mapa de PTV | En cada vóxel, la prescripción más alta de los PTV que lo contienen (70, 63 o 56 Gy), dividida entre 70; 0 fuera de los PTV |
+| 3–9 | Una máscara binaria por órgano de riesgo, en el orden de `dataset.oars` | 0 o 1; todo el canal en 0 si el órgano falta |
+
+- **Salida:** la dosis dividida entre 70 Gy (`dataset.dose_scale_gy`). Se deshace la normalización antes de crear una `DosePrediction`.
+- **Volteo izquierda–derecha:** intercambia los canales de `RightParotid` y `LeftParotid` (`dataset.mirrored_pairs`), tanto al aumentar datos como en TTA.
+- Si cambia el orden o el número de canales, cambian `model.in_channels` y la versión MAJOR de este contrato.
+
+## C3 `DosePrediction`
+
+La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe la evaluación.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `name`, `original_name` | `str` | Nombre TG-263 y nombre en el dataset |
-| `voxel_indices` | `ndarray` | Vóxeles de optimización que tocan la estructura |
-| `voxel_volumes_cc` | `ndarray` | Volumen de cada uno de esos vóxeles **que pertenece a la estructura**. Los del borde le pertenecen solo en parte |
-| `volume_cc` | `float` | Volumen total de la estructura |
-| `fraction_in_grid` | `float` (0 a 1) | Parte de la estructura que cae dentro de la zona donde se calcula la dosis |
+| `patient_id` | `str` | Paciente predicho |
+| `method` | `str` | `deterministic`, `mc_dropout`, `ensemble` o `tta`; si da tiempo, `bagging` o una combinación (`ensemble+mc_dropout`) |
+| `n_samples` | `int` | Número de predicciones combinadas: 1, T, M, K o M × T |
+| `mean_gy` | `ndarray` `float32` (128³) | Predicción final `μ` |
+| `std_gy` | `ndarray` `\| None` | Desviación entre predicciones `σ`; `None` si `n_samples` es 1 |
+| `calibration` | `dict[str, float] \| None` | Recalibración aplicada y sus parámetros (C5); `None` si no se recalibró |
 
-**Invariantes:** hay un volumen positivo por vóxel, y `fraction_in_grid` está entre 0 y 1.
-
-**Por qué hacen falta** (medido con PortPy):
-- En el recto de próstata 1, el 38 % de los vóxeles son del borde. Contarlos enteros da 24,6 cm³ en vez de 19,7.
-- En pulmón 10, solo el 32 % del corazón está en la zona calculada. El resto no recibe dosis en nuestro cálculo, pero sí cuenta en los porcentajes de volumen.
-
-**Al escribir un adaptador:**
-- Recortar a 1 el error de redondeo de `fraction_in_grid`: la vejiga de próstata 54 trae 1,00007.
-- Si el dataset no trae las posiciones, como en pulmón 10, se reconstruyen con el mapa de vóxeles. En los siete pacientes donde se pudo comparar, el error fue de 1,6 mm como máximo en cada eje.
-
-## C2 `ClinicalCriterion`
-
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `structure` | `str` | Nombre TG-263 |
-| `metric` | `str` | `Dmax`, `Dmean`, `D{x}%`, `V{y}Gy` o `D{x}cc` |
-| `threshold` | `float` | Valor límite (Gy, o % en las métricas de volumen) |
-| `direction` | `"<=" \| ">="` | Sentido del límite |
-| `kind` | `"hard" \| "soft"` | `hard`: debe cumplirse. `soft`: es deseable |
-| `priority` | `int` | 1 es la prioridad máxima |
-
-## C3 `PlanParameters` (θ)
-
-Lo que decide el agente.
-
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `objectives` | `list[Objective]` | Objetivos del optimizador |
-| `beam_ids` | `list[int]` | Haces activos (fase 2). En la fase 1 es fijo |
-
-`Objective`:
-
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `structure` | `str \| None` | Nombre TG-263; `None` en `smoothness`, que actúa sobre la fluencia |
-| `function` | `str` | `quadratic_over`, `quadratic_under`, `quadratic`, `max_dose`, `mean_dose` o `smoothness` |
-| `dose` | `float \| None` | Dosis objetivo o umbral (Gy); `None` en `quadratic` y `smoothness` |
-| `weight` | `float` (> 0) | Peso en la suma ponderada |
-| `priority` | `int \| None` | Prioridad, si el optimizador es lexicográfico |
-| `active` | `bool` | Si participa en la optimización |
+- **Fórmulas** de `μ` y `σ`: las de la guía (§0.3), con `N − 1` en el denominador de `σ`.
 
 **Invariantes**
-- Los pesos son estrictamente positivos. El agente los ajusta en escala logarítmica (`w ← w·e^Δ`), lo que preserva el signo.
-- **Todas las funciones son convexas.** Los criterios dosis-volumen (`D{x}%`, `V{y}Gy`, `D{x}cc`) no lo son: viven en C2, sirven para evaluar el plan (C5) y no se optimizan ([ADR-013](09-decisiones.md#adr-013)).
+- Todos los volúmenes tienen la forma de la rejilla, y `σ` es finita y no negativa.
+- Si `n_samples` es mayor que 1, existe `std_gy`.
 
-## C4 `Optimizer`
+**En disco:** `results/predictions/<run_id>/<patient_id>.npz`, con solo los vóxeles de `possible_dose_mask` en `float32` y comprimido; al leer se reconstruyen los volúmenes completos. Así se mitiga el riesgo R-10 de la [especificación](01-especificacion.md#7-riesgos).
 
-- `optimize(case: Case, params: PlanParameters, warm_start: Plan | None = None) -> Plan` resuelve un plan.
-- `optimize_batch(case: Case, candidates: Sequence[PlanParameters], warm_start: Plan | None = None) -> tuple[Plan, ...]` resuelve varios θ del mismo caso y devuelve un plan por θ, en el mismo orden.
+## C4 `UncertaintyMethod`
 
-`Plan`:
+`predict(sample: PatientSample) -> DosePrediction`
 
-| Campo | Tipo | Descripción |
+| Implementación | Qué hace | Parámetros |
 |---|---|---|
-| `fluence` | `ndarray` (beamlets) | Intensidades `x ≥ 0` |
-| `dose` | `ndarray` (vóxeles) | Dosis `d = A·x` (Gy) |
-| `status` | `str` | Estado del solver (`optimal`, `inaccurate`, `infeasible`, …) |
-| `solve_time_s` | `float` | Tiempo de resolución en segundos |
-| `iterations` | `int` | Iteraciones del solver |
+| `Deterministic` | Una pasada con el dropout apagado: la línea base | — |
+| `MCDropout` | `T` pasadas en modo evaluación con **solo** las capas de dropout activas | `T` (20 a 30) |
+| `Ensemble` | Una pasada por miembro; los miembros solo difieren en la semilla | Lista de `M` checkpoints |
+| `TTA` | Una pasada por transformación de la entrada, deshaciendo la transformación en la salida | Lista de `K` transformaciones |
+| `Bagging` (si da tiempo) | Igual que `Ensemble`, con miembros entrenados con muestras con reemplazo | Lista de `M` checkpoints |
 
-**Garantías:** no lanza una excepción cuando el problema es infactible: lo informa en `status`.
+**Garantías**
+- La normalización (Batch o Instance Norm) nunca está en modo entrenamiento al predecir.
+- Con la misma semilla, el resultado es el mismo, salvo el no determinismo documentado de la GPU.
+- No modifica el `PatientSample` que recibe.
+- Las combinaciones (por ejemplo, ensemble con MC Dropout) también cumplen este contrato.
 
-**Lotes:** los θ de un lote comparten funciones y estructuras; solo cambian los pesos y las dosis. Así la GPU los resuelve a la vez. El solver de referencia los resuelve uno tras otro.
+## C5 `Recalibrator`
 
-### Implementaciones y contrato de equivalencia
+- `fit(predictions: Sequence[DosePrediction], samples: Sequence[PatientSample]) -> Recalibrator` ajusta con pacientes de **validación**.
+- `transform(prediction: DosePrediction) -> DosePrediction` devuelve una copia con `σ` recalibrada y `calibration` rellenado.
 
-| Implementación | Uso | Garantías |
+| Implementación | Qué ajusta | Intervalo resultante |
 |---|---|---|
-| `CvxpyReferenceOptimizer` | Tests y verificación de los planes del informe final | Óptimo global dentro de la tolerancia del solver, porque todos los objetivos de C3 son convexos; determinista |
-| `TorchProjectedGradientOptimizer` | Entrenamiento | Presupuesto fijo de iteraciones y *warm start*; determinista en CPU. En GPU se documenta su no determinismo (RNF-01) |
+| `SigmaScaling` | Un factor `s` tal que `μ ± z·s·σ` tenga la cobertura nominal en validación | `μ ± z·s·σ` |
+| `Conformal` | Para cada nivel `1 − α`, el cuantil `q` de los residuos normalizados `\|y − μ\| / σ` en validación | `μ ± q·σ` |
 
-**Contrato de equivalencia** ([ADR-006](09-decisiones.md#adr-006)): en los casos sintéticos y de muestra de los tests, la implementación rápida debe cumplir `|S − S_ref| ≤ ε`, y cada punto de su DVH puede diferir como mucho δ Gy del de la referencia. Los valores de ε y δ se fijan en T-015.
+**Garantías**
+- `fit` lanza un error si recibe un paciente que no sea de validación ([P7](00-constitucion.md)).
+- La garantía de cobertura de la predicción conformal supone intercambiabilidad entre pacientes. Vóxel a vóxel es solo una aproximación, porque los vóxeles no son independientes (guía, §7.2).
 
-## C5 `Evaluator`
+## C6 Métricas
 
-`evaluate(case: Case, plan: Plan) -> Evaluation`
+Funciones puras en `evaluation`. Reciben un `PatientSample` con dosis y una `DosePrediction`, y solo miran la región válida.
 
-`Evaluation`:
+### Exactitud (por paciente)
 
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `dvh` | `dict[str, DVHCurve]` | DVH acumulado de cada estructura |
-| `metrics` | `dict[str, float]` | Métricas por estructura (`PTV_70.D95`, `Parotid_L.Dmean`, …) |
-| `criteria_met` | `dict[str, bool]` | Cumplimiento de cada criterio |
-| `hard_violations` | `int` | Número de criterios duros incumplidos |
-| `score` | `float` | Puntuación clínica `S`, definida en [SPEC-003](specs/003-puntuacion.md); más alta es mejor y solo compara planes del mismo caso |
-
-**Garantías:** es una función pura: la misma entrada produce siempre la misma salida.
-
-**Porcentajes de volumen:** cada vóxel pesa su `voxel_volumes_cc`, y el resultado se multiplica por `fraction_in_grid`, igual que en PortPy.
-
-## C6 `PlanningEnv`
-
-Entorno con la API de [Gymnasium](https://gymnasium.farama.org/):
-
-- `reset(seed=None, options={"case_id": ...}) -> (observation, info)`
-- `step(action) -> (observation, reward, terminated, truncated, info)`
-
-| Elemento | Definición v0 |
+| Métrica | Definición |
 |---|---|
-| Observación | Rasgos anatómicos por estructura (volúmenes, solapes entre PTV y órganos de riesgo, distancias), métricas DVH y criterios del plan actual, θ actual y paso `t` |
-| Acción | Discreta: elegir un objetivo `k` y subir o bajar su peso (`×e^{±Δ}`) o su umbral, o bien `stop` |
-| Recompensa | `S(t+1) − S(t) − c`, donde `c` es el coste de cada reoptimización. Los criterios duros se tratan como restricciones |
-| Fin | `terminated` si se elige `stop` o se cumplen todos los criterios; `truncated` si se alcanza el máximo de pasos |
-| `info` | La `Evaluation` completa, el tiempo de resolución y el estado del solver |
+| `dose_score` | Error absoluto medio vóxel a vóxel entre `μ` y la dosis real (Gy) |
+| `dvh_score` | Error absoluto medio en las métricas DVH de abajo (Gy) |
+| Métricas DVH de los OAR | Dosis media (`<OAR>.mean`) y `D0.1cc` (`<OAR>.D0.1cc`) |
+| Métricas DVH de los PTV | `D99`, `D95` y `D1` (`<PTV>.D99`, …) |
 
-## C7 `Agent`
+Se usa el código oficial de OpenKBP o una implementación propia comprobada contra él en los tests. Una estructura que falta no se evalúa y no produce un error.
 
-- `act(observation) -> action`
-- `train(env, config) -> None`: opcional, porque las líneas base no se entrenan.
-- `save(path)` y `load(path)`: solo para agentes entrenados.
+### Calidad de la incertidumbre
 
-## C8 `RunRecord`
+| Métrica | Nivel | Definición |
+|---|---|---|
+| `spearman_voxel` | Paciente y global | Correlación de Spearman entre `σ` y `\|y − μ\|` en los vóxeles válidos |
+| `spearman_patient` | Conjunto | Correlación entre la puntuación de incertidumbre de cada paciente y su `dose_score` |
+| `coverage@{0.5, 0.8, 0.9, 0.95}` | Paciente y global | Fracción de vóxeles cuya dosis real cae en el intervalo del nivel |
+| Curva de rechazo y `ause` | Vóxel y paciente | Error de lo que queda al descartar los casos más inciertos, frente a la curva ideal (ordenar por el error real); `ause` es el área entre ambas |
+| `auroc_high_error` | Conjunto | Capacidad de la puntuación de incertidumbre para separar los pacientes con error alto |
+| Respuesta a perturbaciones | Conjunto | `σ` media frente a la intensidad de cada perturbación, y su correlación de Spearman con la intensidad |
 
-Un registro por ejecución. Se materializa como una ejecución de MLflow guardada en `mlruns/` ([ADR-007](09-decisiones.md#adr-007)):
+- La **puntuación de incertidumbre por paciente** (por ejemplo, la `σ` media dentro del cuerpo o dentro de los PTV y OAR) y la definición de **paciente con error alto** (por ejemplo, el 20 % con peor `dose_score`) se fijan en validación, antes de mirar el test ([D5](09-decisiones.md#d5)).
+- Las pruebas estadísticas están en la [metodología](05-metodologia.md#protocolo).
+
+## C7 `RunRecord` y `RunTracker`
+
+Un registro por ejecución, materializado como una ejecución de MLflow en `mlruns/` ([ADR-004](09-decisiones.md#adr-004)):
 
 | Campo | Descripción | En MLflow |
 |---|---|---|
-| `run_id` | Identificador único | ID de la ejecución |
+| `run_id` | Identificador único; nombra también las carpetas de checkpoints, predicciones y métricas | ID de la ejecución |
 | `git_commit` | Commit exacto del código | Etiqueta `git_commit` |
+| `stage` | Etapa del flujo: `train`, `predict`, `calibrate` o `evaluate` | Etiqueta `stage` |
+| `parent_runs` | Ejecuciones de las que parte (por ejemplo, los checkpoints que usa una predicción) | Etiqueta `parent_runs` |
 | `config` | Configuración completa de Hydra | Parámetros, más `config.yaml` como artefacto |
 | `seed` | Semilla | Parámetro |
-| `dataset` | Dataset, versión y división usada | Parámetros |
-| `per_case` | Métricas, criterios cumplidos, número de reoptimizaciones y tiempo de cada caso | Tabla `per_case.parquet` como artefacto; los agregados, como métricas |
-| `environment` | Versiones de Python y de las librerías clave | Artefacto `environment.txt` |
+| `per_patient` | Métricas de cada paciente | Tabla `per_patient.parquet` como artefacto; los agregados, como métricas |
+| `cost` | Tiempo de entrenamiento, tiempo de inferencia por paciente y memoria de GPU | Métricas |
+| `environment` | Versiones de Python, PyTorch, CUDA y las librerías clave | Artefacto `environment.txt` |
+
+`RunTracker` (en `radoptima.tracking.protocol`): `start_run(config, tags)`; `log_metrics(metrics, step)`; `log_artifact(path)`; `end_run(status)`. Implementación: `MlflowRunTracker`.
 
 ## Versionado
 
@@ -202,8 +170,4 @@ Un registro por ejecución. Se materializa como una ejecución de MLflow guardad
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| v0 | 2026-12-20 | Borrador inicial (T-001) |
-| v0.1 | 2026-12-22 | Puertos P1–P6, implementaciones de C4 con su contrato de equivalencia, y C8 en MLflow (T-014) |
-| v0.2 | 2026-12-23 | C3 solo admite funciones convexas: se retiran `dvh`, `gEUD` y `volume`, y se añaden `quadratic` y `smoothness` (T-017) |
-| v0.3 | 2026-12-24 | C5: `score` queda definida en SPEC-003 (T-005) |
-| v0.4 | 2026-12-24 | C1: posición de los vóxeles, volumen de cada vóxel en cada estructura y parte dentro de la zona calculada. C4: `optimize_batch` (T-019) |
+| v0.1 | 2026-12-25 | Borrador inicial (T-004) |

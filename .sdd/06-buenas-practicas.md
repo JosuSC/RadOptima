@@ -26,29 +26,30 @@ Somos científicos de la computación: hagamos lo que hagamos, lo hacemos con ri
 
 Se usa **pytest**, en tres niveles:
 - **Unitarios:** lógica aislada.
-- **De contrato:** cada implementación cumple su contrato (C1–C8).
-- **De integración:** el ciclo completo con un caso sintético pequeño.
+- **De contrato:** cada implementación cumple su contrato (C1–C7).
+- **De integración:** el flujo completo, de los datos a las métricas, con un paciente sintético pequeño.
 
 Además:
-- Los tests deben tardar segundos y no depender de datos reales: se usan casos sintéticos o *fixtures* diminutos.
+- Los tests deben tardar segundos y no depender de datos reales: se usan volúmenes sintéticos diminutos (por ejemplo, 16³) y redes de pocos canales, en CPU.
 - Toda corrección de un error incluye un test que lo reproduce.
 
 ## Configuración y reproducibilidad
 
 - Las configuraciones de los experimentos van en **YAML**, dentro de `configs/`.
-- Semillas explícitas en todo lo aleatorio (Python, NumPy y PyTorch).
+- Semillas explícitas en todo lo aleatorio (Python, NumPy y PyTorch), incluidas las máscaras de MC Dropout y los remuestreos del bagging.
 - Versiones de las dependencias **fijadas** con un archivo de bloqueo.
-- Cada resultado guarda el commit, la configuración y la semilla ([C8](03-contratos.md#c8-runrecord)).
+- Cada resultado guarda el commit, la configuración y la semilla ([C7](03-contratos.md#c7-runrecord-y-runtracker)).
+- Los entrenamientos guardan checkpoints a menudo y se pueden reanudar; las predicciones se guardan en disco para no volver a ejecutar la red.
 
 ## Notebooks
 
-- Solo para exploración y figuras; **la lógica vive en `src/`**.
+- Solo para exploración y figuras; **la lógica vive en `src/`**. El cuaderno de la nube solo clona, instala, descarga los datos y llama a la CLI.
 - Las salidas se limpian antes de hacer commit.
 - El nombre lleva fecha, autor y tema: `AAAA-MM-DD_autor_tema.ipynb`.
 
 ## Datos y secretos
 
-- Nunca se suben datos, resultados pesados, credenciales ni tokens (ver [04-datos.md](04-datos.md)).
+- Nunca se suben datos, checkpoints, predicciones, resultados pesados, credenciales ni tokens (ver [04-datos.md](04-datos.md)).
 - Las claves de API, si se usan, van en variables de entorno o en un `.env` que git ignora.
 
 ## Commits
@@ -57,8 +58,8 @@ Además:
 - Formato **Conventional Commits** en español, citando la tarea:
 
   ```text
-  feat(env): añade la recompensa por criterios clínicos (T-009)
-  fix(evaluation): corrige el cálculo de D95 en estructuras pequeñas (T-008)
+  feat(data): construye el tensor de entrada de OpenKBP (T-010)
+  fix(uncertainty): deja la normalización en modo evaluación en MC Dropout (T-018)
   docs(sdd): actualiza el contrato C3 a v0.2 (T-007)
   ```
 
@@ -71,7 +72,8 @@ Quien revisa comprueba que:
 - [ ] respeta los contratos, o los actualiza junto con su versión;
 - [ ] tiene tests, los tests pasan y el lint está limpio;
 - [ ] es legible: nombres claros, funciones cortas y nada de código muerto;
-- [ ] no incluye datos, secretos ni archivos grandes;
+- [ ] no incluye datos, checkpoints, secretos ni archivos grandes;
+- [ ] no usa el conjunto de test para ajustar nada;
 - [ ] la documentación de `.sdd/` está al día.
 
 ## Automatización
@@ -80,7 +82,7 @@ Quien revisa comprueba que:
 - **CI con GitHub Actions** en cada pull request:
   - lint con ruff;
   - `import-linter`, que verifica la regla de dependencias de la arquitectura;
-  - tests unitarios, de contrato y de equivalencia entre solvers ([ADR-006](09-decisiones.md#adr-006)).
+  - tests unitarios, de contrato y de integración.
 - Un PR con la CI en rojo no se integra.
 
 ## Uso de asistentes de IA
