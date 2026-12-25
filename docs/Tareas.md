@@ -65,7 +65,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
-| pendiente | T-026 | Programar el análisis estadístico: Wilcoxon, Holm, tamaño del efecto e intervalos por *bootstrap* | T-004 | Por asignar | [Protocolo](../.sdd/05-metodologia.md#protocolo) |
+| hecha | T-026 | Programar el análisis estadístico: Wilcoxon, Holm, tamaño del efecto e intervalos por *bootstrap* | T-004 | Ronald | [SPEC-004](../.sdd/specs/004-estadistica.md), [protocolo](../.sdd/05-metodologia.md#protocolo) |
 | pendiente | T-027 | Analizar la validación: recalibrar, detectar los casos con error alto, fijar los umbrales ([D5](../.sdd/09-decisiones.md#d5)) y **congelar** modelos y configuración | T-024, T-025 | Por asignar | Guía §4.2.1 y §4.2.3 |
 | pendiente | T-028 | Programar las tablas y figuras del informe, incluido el costo de cada método | T-012, T-023 | Por asignar | Guía §5.3 a §5.5 |
 | pendiente | T-029 | 🖥️ Ejecución final sobre los pacientes de test, **una sola vez** | T-026, T-027 | **Ronald** | [Protocolo](../.sdd/05-metodologia.md#protocolo) |
