@@ -22,7 +22,7 @@ La búsqueda de pesos ([ADR-009](../09-decisiones.md#adr-009)) optimiza el mismo
 
 ## 3. Fuera de alcance
 
-La búsqueda de pesos, la definición de `S` (T-005) y el solver definitivo (T-008 y T-015). Los programas de esta prueba son desechables y no forman parte del paquete.
+La búsqueda de pesos, la definición de `S` (T-005) y los solvers definitivos (T-015 y T-024). Los programas de esta prueba son desechables y no forman parte del paquete.
 
 ## 4. Método
 
@@ -121,6 +121,18 @@ Al triplicar los pesos de recto, vejiga, esófago y corazón, ahorra un 58 % en 
 - **Comprobado con planes bien resueltos:** con un número fijo de 1000 iteraciones, la plantilla de próstata 2 quedaba a un 0,7 % de su óptimo. Ahora el lote para cuando ningún plan mejora más de un 0,05 % en 200 iteraciones, y la plantilla queda a un 0,03 % o menos de L-BFGS-B en los tres pacientes.
 - **La tarjeta clínica está saturada** en este paciente: da la nota máxima en cuanto se cumple el límite, así que no premia bajar más la dosis.
 - **En próstata 1 mandan los límites duros** de la plantilla (recto, dosis máxima), no los pesos.
+
+**Pacientes medidos después**, de los ocho sorteados para elegir el sitio. Mismo método, con 64 planes por paciente:
+
+| Paciente | `S`: plantilla → mejor | Mejora | Criterios incumplidos |
+|---|---|---|---|
+| Pulmón 130 (sin contorno de corazón ni esófago) | 38,4 → 41,1 | 2,8 | 0 → 0 de 9 |
+| Próstata 54 | 34,0 → 35,2 | 1,3 | 2 → 1 de 11 |
+| Próstata 65 | 16,7 → 18,7 | 2,0 | 5 → 5 de 11 |
+| Próstata 68 | 19,5 → 22,7 | 3,2 | 5 → 4 de 11 |
+| Próstata 103 | 49,3 → 54,2 | 4,8 | 1 → 1 de 7 |
+
+Faltan pulmón 13, 69 y 121.
 
 ### 7.6 Precio de la matriz dispersa
 

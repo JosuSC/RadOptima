@@ -74,7 +74,7 @@ Quien revisa comprueba que:
 - [ ] no incluye datos, secretos ni archivos grandes;
 - [ ] la documentación de `.sdd/` está al día.
 
-## Automatización (llega con T-006)
+## Automatización
 
 - **pre-commit:** ruff, limpieza de notebooks y bloqueo de archivos grandes y de rutas de datos.
 - **CI con GitHub Actions** en cada pull request:

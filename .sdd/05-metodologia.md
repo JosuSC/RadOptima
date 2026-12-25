@@ -43,7 +43,7 @@ Una tarea está hecha cuando:
 | B0 | Plantilla del protocolo, sin ajustar | El punto de partida |
 | B1 | Controlador por reglas (heurísticas de dosimetrista) | La automatización clásica |
 | B2 | Búsqueda bayesiana para cada paciente | El techo práctico sin aprender entre pacientes, y la fuente de etiquetas del modelo ([ADR-009](09-decisiones.md#adr-009)) |
-| B3 | Plan de referencia del dataset (ECHO, solución de TROTS…) | La referencia de calidad |
+| B3 | Plan de referencia del dataset (ECHO, en PortPy) | La referencia de calidad |
 
 ### Métricas
 

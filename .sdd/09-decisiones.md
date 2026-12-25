@@ -84,7 +84,7 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
   - Solo CVXPY: más simple, pero limita mucho el refuerzo.
   - Reutilizar el optimizador del dataset: arranque rápido, pero ata el núcleo al dataset elegido.
 - **Consecuencias:** hay que construir y validar un solver propio. A cambio, el bucle se acelera y se abre la puerta a métodos diferenciables.
-- **Seguimiento (2026-12-24):** T-004 justifica la versión rápida. SCS tarda más de 240 s por plan, y la GPU, entre 0,8 y 6 s en lotes de 16 ([SPEC-002](specs/002-factibilidad.md#7-resultados)).
+- **Seguimiento (2026-12-24):** T-004 justifica la versión rápida. SCS tarda más de 240 s por plan, y la GPU, entre 0,8 y 6 s en lotes de 16 ([SPEC-002](specs/002-factibilidad.md#7-resultados)). El solver de referencia pasa de T-008 a T-024.
 - **Fecha:** 2026-12-21. **Estado:** aceptada.
 
 ### ADR-007
@@ -205,6 +205,33 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** Colab no garantiza la GPU y sus sesiones duran 12 horas como máximo, así que el trabajo se divide por paciente y se puede reanudar. Los datos no se copian a Drive ni se comparten, por la licencia.
 - **Fecha:** 2026-12-24. **Estado:** aceptada.
 
+### ADR-016
+
+**La hipótesis 2 incluye igualar o superar el plan de referencia ECHO**
+
+- **Contexto:** la hipótesis hablaba de imitar o superar «al planificador». No encontramos datos públicos con pesos elegidos por personas: PortPy usa los mismos para todos los pacientes de un protocolo, y los de TROTS vienen de un sistema automático.
+- **Decisión:** la hipótesis promete tres cosas: mejorar la plantilla, igualar o superar el plan ECHO y necesitar menos reoptimizaciones que las reglas. Precisa [ADR-003](#adr-003) con lo decidido en [ADR-009](#adr-009) y [ADR-011](#adr-011).
+- **Alternativas:**
+  - Compararse solo con la plantilla: más seguro, pero deja débil la palabra «superar».
+  - Imitar a una persona: no hay datos de sus pesos. Lo único humano en PortPy son los ángulos, que quedan fuera por plazo y descarga.
+- **Consecuencias:**
+  - La línea base B3 (T-023) pasa a ser imprescindible.
+  - Hay que hacer justa la comparación (riesgo R-11).
+  - Si el agente no iguala a ECHO, la hipótesis se rechaza en parte y se informa así (P4).
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
+### ADR-017
+
+**El éxito del proyecto se mide en dos niveles**
+
+- **Contexto:** ECHO es un planificador automático de uso clínico, mucho más difícil de igualar que la plantilla. En los ocho pacientes medidos en T-004, el mejor de 64 planes subió `S` en todos, pero solo redujo los criterios incumplidos en tres.
+- **Decisión:** es obligatorio mejorar la `S` de la plantilla sin incumplir más criterios. Igualar o superar a ECHO es una aspiración ([criterios](01-especificacion.md#6-criterios-de-aceptación-del-proyecto)).
+- **Alternativas:**
+  - Exigir también ECHO: un buen agente podría contar como fracaso.
+  - Exigir más criterios cumplidos que la plantilla: en los dos pacientes de pulmón medidos, la plantilla ya no incumplía ninguno.
+- **Consecuencias:** el informe da los dos resultados por separado. Los umbrales numéricos se fijan antes de mirar el test.
+- **Fecha:** 2026-12-24. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
 Vienen del análisis del 2026-12-20. Cada una se convierte en un ADR cuando se decide (T-002). El 2026-12-23 Josué cerró todas menos D4; el equipo las revisa en el pull request.
@@ -240,7 +267,7 @@ Opciones en PortPy:
 
 ### D5
 
-**Recursos y plazo:** resuelta en [ADR-011](#adr-011). La entrega será entre el 18 y el 23 de enero de 2027; falta el día exacto.
+**Recursos y plazo:** resuelta en [ADR-011](#adr-011). La entrega será entre el 18 y el 23 de enero de 2027 y consta de informe, código y presentación; falta el día exacto.
 
 ### D6
 

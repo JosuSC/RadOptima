@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -41,10 +41,20 @@ class CaseStore(Protocol):
 
 @runtime_checkable
 class Optimizer(Protocol):
-    """P3: calcula un plan. Nunca lanza una excepción por infactibilidad."""
+    """P3: calcula planes. Nunca lanza una excepción por infactibilidad."""
 
     def optimize(self, case: Case, params: PlanParameters, warm_start: Plan | None = None) -> Plan:
         """Optimiza la fluencia de un caso con los parámetros θ."""
+        ...
+
+    def optimize_batch(
+        self, case: Case, candidates: Sequence[PlanParameters], warm_start: Plan | None = None
+    ) -> tuple[Plan, ...]:
+        """Optimiza varios θ del mismo caso y devuelve un plan por θ, en el mismo orden.
+
+        Los θ comparten funciones y estructuras; solo cambian los pesos y las dosis. Todos parten
+        de `warm_start`, si se da.
+        """
         ...
 
 

@@ -30,7 +30,7 @@
 
 | Término | Definición |
 |---|---|
-| **Aprendizaje por imitación** | Aprender una política a partir de ejemplos de un experto; aquí, parámetros de referencia |
+| **Aprendizaje por imitación** | Aprender una política a partir de ejemplos de un experto; aquí, los parámetros que encuentra la búsqueda bayesiana |
 | **Aprendizaje por refuerzo (RL)** | Aprender una política por ensayo y error, maximizando una recompensa |
 | **MDP** | Proceso de decisión de Markov: estados, acciones, transiciones y recompensas |
 | **PPO / DQN** | Algoritmos de refuerzo: optimización de política proximal y red Q profunda |

@@ -10,7 +10,7 @@
 
 ## 1. Contexto y motivación
 
-Cuatro personas van a programar en paralelo. Hace falta un paquete instalable, con las capas de la [arquitectura](../02-arquitectura.md) ya marcadas y una CI que avise si alguien rompe algo.
+Cinco personas van a programar en paralelo. Hace falta un paquete instalable, con las capas de la [arquitectura](../02-arquitectura.md) ya marcadas y una CI que avise si alguien rompe algo.
 
 ## 2. Comportamiento esperado
 
@@ -21,7 +21,7 @@ Cuatro personas van a programar en paralelo. Hace falta un paquete instalable, c
 
 ## 3. Fuera de alcance
 
-Adaptadores de datos (T-007), solver y evaluador (T-008), entorno (T-009) y PyTorch (T-015). Las etapas DVC llegan con T-007.
+Adaptador de datos (T-007), evaluador (T-008), entorno (T-009), solver rápido (T-015), etapas DVC (T-022) y solver de referencia (T-024).
 
 ## 4. Contratos afectados
 
@@ -32,7 +32,7 @@ Ninguno. Los contratos se validan al crear los objetos: un `Case` mal formado no
 - [x] CA-1: los tests, el lint y las reglas entre capas pasan en local.
 - [x] CA-2: una importación prohibida entre capas hace fallar `lint-imports`.
 - [x] CA-3: `RunTracker` guarda configuración, commit, métricas y artefactos en local.
-- [ ] CA-4: la CI pasa en Linux y Windows (se comprueba en el primer pull request).
+- [x] CA-4: la CI pasa en Linux y Windows (comprobado en el pull request del 2026-12-24).
 
 ## 6. Plan técnico
 

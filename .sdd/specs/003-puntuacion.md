@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | `en revisión` |
+| Estado | `aprobada` |
 | Autor(es) | Josué + Claude |
 | Fecha | 2026-12-24 |
 | Tareas | T-005 (definición), T-008 (implementación) |
@@ -80,7 +80,7 @@ Función pura en `domain`, sin dependencias de PortPy.
 | ID | Tarea | Responsable |
 |---|---|---|
 | T-008 | Implementar el evaluador y sus tests | Sin asignar |
-| T-015 | Fijar ε en `S`; se propone 0,1 puntos | Sin asignar |
+| T-025 | Comprobar ε en `S`; se propone 0,1 puntos | Sin asignar |
 
 ## 8. Riesgos
 

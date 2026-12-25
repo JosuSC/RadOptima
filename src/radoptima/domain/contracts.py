@@ -62,14 +62,30 @@ class Prescription:
             raise ValueError("La dosis prescrita y las fracciones deben ser positivas")
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(frozen=True, eq=False, kw_only=True)
 class Structure:
-    """Una estructura anatómica y sus vóxeles de optimización."""
+    """Una estructura anatómica y sus vóxeles de optimización.
+
+    `voxel_volumes_cc` da, para cada vóxel de `voxel_indices`, el volumen que pertenece a la
+    estructura: los del borde le pertenecen solo en parte. `fraction_in_grid` es la parte de
+    `volume_cc` que cae dentro de la zona donde se calcula la dosis.
+    """
 
     name: str
-    voxel_indices: np.ndarray
-    volume_cc: float
     original_name: str
+    voxel_indices: np.ndarray
+    voxel_volumes_cc: np.ndarray
+    volume_cc: float
+    fraction_in_grid: float
+
+    def __post_init__(self) -> None:
+        volumes = self.voxel_volumes_cc
+        if volumes.shape != self.voxel_indices.shape:
+            raise ValueError(f"{self.name} necesita un volumen por vóxel")
+        if not (np.isfinite(volumes).all() and (volumes > 0).all()):
+            raise ValueError(f"{self.name} tiene vóxeles con un volumen no positivo")
+        if not 0 <= self.fraction_in_grid <= 1:
+            raise ValueError(f"`fraction_in_grid` de {self.name} debe estar entre 0 y 1")
 
 
 @dataclass(frozen=True)
@@ -160,6 +176,7 @@ class Case:
     site: str
     prescription: Prescription
     structures: Mapping[str, Structure]
+    voxel_positions_mm: np.ndarray
     influence_matrix: csr_matrix
     beams: tuple[Beam, ...]
     criteria: tuple[ClinicalCriterion, ...]
@@ -173,6 +190,9 @@ class Case:
             raise ValueError("`case_id` debe tener la forma <dataset>:<id>")
         if beamlets != sum(beam.num_beamlets for beam in self.beams):
             raise ValueError("Los beamlets de los haces no coinciden con las columnas de la matriz")
+        positions = self.voxel_positions_mm
+        if positions.shape != (voxels, 3) or not np.isfinite(positions).all():
+            raise ValueError("Cada vóxel necesita una posición (x, y, z) finita")
         for name, structure in self.structures.items():
             indices = structure.voxel_indices
             if indices.size and (indices.min() < 0 or indices.max() >= voxels):
