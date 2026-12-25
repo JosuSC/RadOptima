@@ -17,7 +17,7 @@ Los detalles están en [`.sdd/07-flujo-git.md`](.sdd/07-flujo-git.md).
 
 ## Puesta en marcha
 
-Hace falta [uv](https://docs.astral.sh/uv/getting-started/installation/) (en Windows: `winget install astral-sh.uv`) y Python 3.11 o superior.
+Hace falta [uv](https://docs.astral.sh/uv/getting-started/installation/) (en Windows: `winget install astral-sh.uv`) y Python 3.11, 3.12 o 3.13.
 
 ```bash
 uv sync                       # crea el entorno con las versiones exactas

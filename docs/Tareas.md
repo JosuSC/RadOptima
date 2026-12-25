@@ -15,7 +15,7 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 - [x] **T-006** Crear el esqueleto del código, con pruebas automáticas en Linux y Windows
 - [x] **T-017** Corregir los contratos: los objetivos dosis-volumen solo se evalúan
 - [x] Redactar el borrador de la nueva sección 9 del estado del arte (parte de T-003)
-- [x] **T-004** Prueba de factibilidad: tiempo por plan, tamaño de los datos y cuánto importan los pesos
+- [x] Prueba de factibilidad: tiempo por plan, tamaño de los datos y cuánto importan los pesos (parte de T-004)
 - [x] **T-005** Definir la puntuación `S` de un plan
 - [x] Preparar el cuaderno de Google Colab para medir pacientes
 - [x] Medir cinco de los ocho pacientes extra: pulmón 130 y próstata 54, 65, 68 y 103
@@ -24,7 +24,7 @@ Todo lo que hay que hacer hasta la entrega final, en orden. La entrega es entre 
 
 - [ ] Confirmar el día exacto de entrega y qué se entrega: formato del informe, presentación y código
 - [ ] Preparar el entorno de cada integrante: acceso al repositorio, rama propia, pruebas en local y GPU en Colab
-- [ ] Medir en Colab los tres pacientes que faltan: pulmón 13, 69 y 121
+- [ ] **T-004** Terminar la prueba de factibilidad: medir en Colab pulmón 13, 69 y 121, y proponer el sitio anatómico
 - [ ] **T-002** Elegir el sitio anatómico: pulmón o próstata
 - [ ] Validar los [criterios de éxito del proyecto](../.sdd/01-especificacion.md#6-criterios-de-aceptación-del-proyecto) y fijar sus umbrales numéricos
 - [ ] **T-003** Revisar la nueva sección 9 y pasarla al documento original del estado del arte

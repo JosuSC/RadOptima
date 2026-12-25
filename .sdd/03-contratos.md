@@ -2,7 +2,7 @@
 
 > **Versión v0.3 (borrador), 2026-12-24.** No depende del dataset. Los identificadores van en inglés y las descripciones en español ([ADR-004](09-decisiones.md#adr-004)).
 
-Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Cuando exista el código (T-006), cada contrato tendrá sus tests en `tests/contracts/`.
+Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
 ## Convenciones generales
 

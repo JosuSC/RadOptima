@@ -14,7 +14,7 @@ La arquitectura existe para resolver bien un bucle que se repite miles de veces:
 | QA-2 | Reproducibilidad | Desde un commit, `dvc repro` y la configuración Hydra de cada experimento regeneran las tablas y figuras del informe | DVC para los datos, Hydra para la configuración y MLflow con commit y semilla (ADR-007) |
 | QA-3 | Independencia del dataset | Añadir un dataset cuesta un adaptador y una etapa DVC, sin tocar `domain` ni `application` | Puertos y adaptadores (ADR-005) |
 | QA-4 | Testabilidad | La suite de tests de contrato corre en menos de un minuto y sin datos reales | Puertos sustituibles por dobles de prueba y casos sintéticos |
-| QA-5 | Trabajo en paralelo | Cuatro personas trabajan en módulos distintos con pocos conflictos | Fronteras explícitas entre módulos y contratos versionados |
+| QA-5 | Trabajo en paralelo | Cinco personas trabajan en módulos distintos con pocos conflictos | Fronteras explícitas entre módulos y contratos versionados |
 | QA-6 | Portabilidad | Funciona en Windows, en Linux y en un notebook en la nube | Paquete Python puro, dependencias fijadas y rutas por configuración |
 
 ### Restricciones
@@ -243,10 +243,13 @@ Son comprobaciones automáticas que impiden que la arquitectura se degrade con e
 
 ## 12. Estructura del repositorio
 
+Es la estructura final. Lo que aún no existe llega con su tarea ([08-tareas.md](08-tareas.md)).
+
 ```text
 RadOptima/
 ├── .sdd/                      especificación
 ├── .github/                   plantilla de PR y CI
+├── docs/                      lista de tareas hasta la entrega
 ├── src/radoptima/
 │   ├── domain/                contratos C1–C8, DVH, métricas, puntuación S
 │   ├── ports/                 Protocols P1–P6
@@ -275,7 +278,7 @@ RadOptima/
 
 | Necesidad | Tecnología | Estado |
 |---|---|---|
-| Lenguaje | Python (se propone ≥ 3.11) | Decidido |
+| Lenguaje | Python, de 3.11 a 3.13 | Decidido |
 | Pipeline de datos | DVC | Decidido (ADR-005) |
 | Almacenamiento de casos | HDF5 (h5py) | Decidido (ADR-005) |
 | Cálculo numérico | NumPy y SciPy (matrices CSR) | Decidido |
@@ -287,5 +290,5 @@ RadOptima/
 | Paralelismo | Entornos vectorizados en multiproceso | Decidido (ADR-008) |
 | Calidad | pytest, ruff, import-linter, pre-commit y GitHub Actions | Decidido |
 | Búsqueda bayesiana | Optuna | Propuesto |
-| CLI | Typer | Propuesto |
+| CLI | Typer | En uso (T-006) |
 | Gestor de entornos | uv | Decidido (ADR-012) |

@@ -10,7 +10,7 @@
 
 ## 1. Contexto y motivación
 
-Cuatro personas van a programar en paralelo. Hace falta un paquete instalable, con las capas de la [arquitectura](../02-arquitectura.md) ya marcadas y una CI que avise si alguien rompe algo.
+Cinco personas van a programar en paralelo. Hace falta un paquete instalable, con las capas de la [arquitectura](../02-arquitectura.md) ya marcadas y una CI que avise si alguien rompe algo.
 
 ## 2. Comportamiento esperado
 
@@ -21,7 +21,7 @@ Cuatro personas van a programar en paralelo. Hace falta un paquete instalable, c
 
 ## 3. Fuera de alcance
 
-Adaptadores de datos (T-007), solver y evaluador (T-008), entorno (T-009) y PyTorch (T-015). Las etapas DVC llegan con T-007.
+Adaptador de datos (T-007), evaluador (T-008), entorno (T-009), solver rápido (T-015), etapas DVC (T-022) y solver de referencia (T-024).
 
 ## 4. Contratos afectados
 

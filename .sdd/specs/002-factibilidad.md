@@ -22,7 +22,7 @@ La búsqueda de pesos ([ADR-009](../09-decisiones.md#adr-009)) optimiza el mismo
 
 ## 3. Fuera de alcance
 
-La búsqueda de pesos, la definición de `S` (T-005) y el solver definitivo (T-008 y T-015). Los programas de esta prueba son desechables y no forman parte del paquete.
+La búsqueda de pesos, la definición de `S` (T-005) y los solvers definitivos (T-015 y T-024). Los programas de esta prueba son desechables y no forman parte del paquete.
 
 ## 4. Método
 

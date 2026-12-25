@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | `en revisión` |
+| Estado | `aprobada` |
 | Autor(es) | Josué + Claude |
 | Fecha | 2026-12-24 |
 | Tareas | T-005 (definición), T-008 (implementación) |
