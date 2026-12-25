@@ -12,6 +12,7 @@ from omegaconf import DictConfig, OmegaConf
 
 import radoptima
 from radoptima.data.fetch import DownloadError, fetch_openkbp, verify_openkbp
+from radoptima.data.openkbp import prepare_openkbp
 
 Overrides = Annotated[list[str] | None, typer.Argument(help="Por ejemplo: seed=1")]
 ConfigDir = Annotated[Path, typer.Option(help="Carpeta de configuración")]
@@ -43,10 +44,10 @@ def config(
 @app.command()
 def fetch(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")) -> None:
     """Descarga OpenKBP y comprueba que está completo. Si se corta, repítelo y continúa."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    _show_progress()
     settings = load_config(config_dir, overrides or [])
     dataset = settings.dataset
-    target = Path(settings.paths.data) / "raw" / "open-kbp"
+    target = _raw_folder(settings)
     try:
         fetch_openkbp(target, dataset.repo, dataset.revision)
         verify_openkbp(target, dataset.revision, dataset.splits)
@@ -54,3 +55,26 @@ def fetch(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")) 
         typer.echo(f"Descarga incompleta: {error}", err=True)
         raise typer.Exit(1) from error
     typer.echo(f"OpenKBP completo en {target}: {dict(dataset.splits)}")
+
+
+@app.command()
+def prepare(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")) -> None:
+    """Convierte los pacientes de OpenKBP al formato del proyecto. Salta los ya convertidos."""
+    _show_progress()
+    settings = load_config(config_dir, overrides or [])
+    dataset = settings.dataset
+    processed = Path(settings.paths.data) / "processed"
+    try:
+        prepare_openkbp(_raw_folder(settings), processed, dataset.splits, dataset.grid)
+    except ValueError as error:
+        typer.echo(f"{error}. ¿Terminó la descarga (radoptima fetch)?", err=True)
+        raise typer.Exit(1) from error
+    typer.echo(f"Pacientes preparados en {processed}: {dict(dataset.splits)}")
+
+
+def _raw_folder(settings: DictConfig) -> Path:
+    return Path(settings.paths.data) / "raw" / "open-kbp"
+
+
+def _show_progress() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")

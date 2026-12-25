@@ -44,6 +44,7 @@ El extra elige la variante de PyTorch, y hay que repetirlo cada vez que se ejecu
 | Comprobar las reglas entre módulos | `uv run lint-imports` |
 | Ver la configuración de un experimento | `uv run radoptima config seed=1 uncertainty=mc_dropout` |
 | Descargar OpenKBP (536 MB; si se corta, repetirlo) | `uv run radoptima fetch` |
+| Preparar los pacientes descargados (unos minutos, 280 MB) | `uv run radoptima prepare` |
 | Ver los experimentos registrados | `uvx mlflow@3.19.0 ui --backend-store-uri sqlite:///mlruns/mlflow.db` |
 
 Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).

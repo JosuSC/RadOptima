@@ -33,7 +33,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
 | hecha | T-008 | Descargar OpenKBP (536 MB) y comprobar que están los 340 pacientes, con `uv run radoptima fetch` | — | Ronald, y quien necesite los datos | [Datos](../.sdd/04-datos.md) |
-| pendiente | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras | T-006, T-007, T-008 | Por asignar | Guía §2.2 |
+| hecha | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras, y guardarlos con `uv run radoptima prepare` | T-006, T-007, T-008 | Ronald | [SPEC-005](../.sdd/specs/005-cargador.md), guía §2.2 |
 | pendiente | T-010 | Tensor de entrada, normalización y aumento de datos (al voltear se intercambian las parótidas) | T-006, T-007 | Por asignar | [C2](../.sdd/03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red), guía §2.2 |
 | pendiente | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Por asignar | Guía §2.2 |
 | pendiente | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Por asignar | Guía §2.2 y §5.4 |

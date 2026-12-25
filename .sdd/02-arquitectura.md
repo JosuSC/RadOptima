@@ -123,7 +123,7 @@ Consecuencias que importan:
 | Módulo | Contenido | Contratos | Fase de la guía |
 |---|---|---|---|
 | `contracts` | Tipos `PatientSample`, `DosePrediction` y los de las métricas | C1, C3, C6 | — |
-| `data` | Descarga y carga de OpenKBP con el código oficial, tensor de entrada y normalización, aumentos con intercambio de parótidas y perturbaciones fuera de distribución | C1, C2 | 1 y 3 |
+| `data` | Descarga y carga de OpenKBP, tensor de entrada y normalización, aumentos con intercambio de parótidas y perturbaciones fuera de distribución | C1, C2 | 1 y 3 |
 | `models` | U-Net 3D con dropout, y guardado y carga de checkpoints | C2 | 2 |
 | `training` | Bucle de entrenamiento, pérdida L1 en la región válida, precisión mixta, reanudación y selección por el *dose score* de validación | C2, C7 | 2 |
 | `uncertainty` | MC Dropout, deep ensemble y TTA; escalado de `σ` y predicción conformal | C3, C4, C5 | 3 |
@@ -252,7 +252,8 @@ RadOptima/
 | Lenguaje | Python, de 3.11 a 3.13 | Decidido |
 | Redes neuronales | PyTorch 2.14, la misma versión en todos los equipos: `cuda` (CUDA 13.0) donde se entrena y `cpu` en el resto y en la CI | Decidido ([ADR-010](09-decisiones.md#adr-010)) |
 | Transformaciones 3D | MONAI | Opcional, solo si ahorra tiempo ([ADR-010](09-decisiones.md#adr-010)) |
-| Carga y métricas de OpenKBP | Código oficial del repositorio de OpenKBP, con pandas | Decidido ([ADR-007](09-decisiones.md#adr-007)) |
+| Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
+| Métricas de OpenKBP | Código oficial del repositorio de OpenKBP | Decidido ([ADR-007](09-decisiones.md#adr-007)) |
 | Cálculo numérico y estadística | NumPy y SciPy (Spearman, Wilcoxon) | Decidido |
 | AUROC | scikit-learn | Instalado (T-006) |
 | Figuras | Matplotlib | Instalado (T-006) |

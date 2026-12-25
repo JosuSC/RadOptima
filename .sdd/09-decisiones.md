@@ -166,6 +166,16 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** estructura simple y alineada con las fases de la guía. Cuando se añada PyTorch (T-006), hay que prohibir `torch` en `evaluation` y en `contracts`.
 - **Fecha:** 2026-12-25. **Estado:** propuesta. El equipo la revisa en el pull request de T-004.
 
+### ADR-013
+
+**Cargador de OpenKBP propio, comprobado contra el oficial (precisa ADR-007)**
+
+- **Contexto:** ADR-007 dice que se usa el cargador oficial en lugar de escribir uno. Al usarlo se ve que entrega lotes con los canales al final, pensados para TensorFlow, y que su paquete importa Keras al cargarse.
+- **Decisión:** leer los CSV con un módulo propio (`radoptima.data.openkbp`) que produce `PatientSample`, y comprobar que coincide con el oficial. La división y las métricas oficiales de ADR-007 no cambian.
+- **Alternativas:** usar el código oficial tal cual: obliga a instalar Keras y otras librerías, o a esquivar sus importaciones, y después a convertir igualmente cada paciente.
+- **Consecuencias:** menos dependencias y un solo formato en el proyecto. Los volúmenes de los 340 pacientes son idénticos, vóxel a vóxel, a los del cargador oficial ([SPEC-005](specs/005-cargador.md)), así que los resultados siguen siendo comparables.
+- **Fecha:** 2026-12-25. **Estado:** propuesta.
+
 ## Decisiones pendientes
 
 Cada una se convierte en un ADR cuando se decide. Faltan D4, que se decide en T-016, y D5, que se decide en T-027: las dos necesitan resultados.
