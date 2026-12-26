@@ -4,13 +4,13 @@
 
 ### Spec-Driven Development
 
-Seguimos el ciclo del [README](README.md#ciclo-sdd): especificar, revisar contratos, planificar, implementar, verificar e integrar. Cada funcionalidad tiene su spec en `specs/`.
+Seguimos el ciclo del [README](README.md#ciclo-sdd): especificar, revisar contratos, planificar, implementar, verificar e integrar. Cada funcionalidad tiene su spec en `specs/`; la [guía](../guia_incertidumbre.md) sirve de punto de partida para escribirlas.
 
 ### Iteraciones
 
-- Iteraciones cortas, de una a dos semanas, cada una con un objetivo verificable.
-- Al empezar una iteración se eligen tareas de [08-tareas.md](08-tareas.md); al terminar se revisa qué se cumplió y se actualiza el backlog.
-- Primero va lo que bloquea a otros: contratos, entorno y evaluador.
+- Iteraciones cortas, de una semana como mucho, cada una con un objetivo verificable.
+- Al empezar una iteración se eligen tareas de la [lista de tareas](../docs/Tareas.md); al terminar se revisa qué se cumplió y se actualiza.
+- Primero va lo que bloquea a otros: los datos, la línea base y el código de las métricas.
 
 ### Definición de «listo para empezar» (DoR)
 
@@ -32,37 +32,51 @@ Una tarea está hecha cuando:
 
 ### Preguntas de investigación
 
-- **PI-1 (imitar):** ¿puede un modelo predecir, a partir de la anatomía, unos parámetros θ cuyo plan se acerque al que encuentra la búsqueda bayesiana?
-- **PI-2 (superar):** ¿puede un agente ajustar θ para cumplir más criterios clínicos que la referencia y las líneas base, o los mismos con menos reoptimizaciones?
-- **PI-3 (generalizar):** ¿se mantiene el rendimiento en pacientes no vistos y, si da tiempo, en otro sitio anatómico o dataset?
+Corresponden a las tres propiedades de una incertidumbre útil ([especificación](01-especificacion.md#2-hipótesis-de-trabajo)) y a la comparación entre métodos:
 
-### Líneas base
+- **PI-1 (relación con el error):** ¿la incertidumbre es mayor donde el error es mayor, por vóxel y por paciente?
+- **PI-2 (calibración):** ¿los intervalos cubren la fracción prometida? Si no, ¿la recalibración en validación lo corrige en test?
+- **PI-3 (utilidad para actuar):** ¿una puntuación de incertidumbre por paciente detecta los casos con error alto? ¿Crece la incertidumbre cuando la entrada se aleja de lo visto en el entrenamiento?
+- **PI-4 (comparación):** ¿qué método da la mejor relación entre exactitud, calidad de la incertidumbre y costo?
 
-| ID | Línea base | Qué representa |
+### Métodos comparados
+
+| ID | Método | Qué representa |
 |---|---|---|
-| B0 | Plantilla del protocolo, sin ajustar | El punto de partida |
-| B1 | Controlador por reglas (heurísticas de dosimetrista) | La automatización clásica |
-| B2 | Búsqueda bayesiana para cada paciente | El techo práctico sin aprender entre pacientes, y la fuente de etiquetas del modelo ([ADR-009](09-decisiones.md#adr-009)) |
-| B3 | Plan de referencia del dataset (ECHO, en PortPy) | La referencia de calidad |
+| B0 | U-Net 3D determinista | La línea base de exactitud, sin incertidumbre |
+| M1 | MC Dropout (T = 20 a 30) | La incertidumbre más barata: un solo entrenamiento |
+| M2 | Deep ensemble (M = 3 a 5) | Suele dar mejor incertidumbre y mejor exactitud, a cambio de M entrenamientos |
+| M3 | TTA (K transformaciones) | Incertidumbre sin reentrenar |
+| M4 | Bagging o combinaciones (por ejemplo, ensemble con MC Dropout) | Solo si da tiempo |
+| — | Cada método, recalibrado en validación (C5) | El efecto de la recalibración |
+
+B0 y M1 a M3 son obligatorios ([ADR-010](09-decisiones.md#adr-010)). Las referencias para la incertidumbre son el azar (AUROC de 0,5) y el orden ideal por el error real (curva de rechazo ideal).
 
 ### Métricas
 
-Alineadas con la Sección 6.2 del estado del arte:
+Alineadas con la Sección 6.2 del estado del arte y con la Fase 4 de la guía. Las definiciones están en [C6](03-contratos.md#c6-métricas).
 
 | Nivel | Métricas |
 |---|---|
-| Principal | Puntuación `S` y su diferencia con la plantilla, `ΔS` ([SPEC-003](specs/003-puntuacion.md)) |
-| Calidad dosimétrica | % de criterios clínicos cumplidos; D95 y D98 del PTV; Dmedia y Dmáx de los órganos de riesgo; índices de conformidad y homogeneidad |
-| Fidelidad a la referencia (PI-1) | Error en los puntos del DVH respecto a la referencia |
-| Eficiencia | Reoptimizaciones y tiempo hasta un plan aceptable |
-| Entregabilidad (aproximación) | Complejidad y suavidad de la fluencia |
+| Exactitud | *Dose score* y *DVH score* oficiales, y error por estructura |
+| Relación con el error | Spearman entre error e incertidumbre, por vóxel y por paciente; curvas de rechazo y área entre la curva del método y la ideal |
+| Calibración | Cobertura real frente a la nominal (50, 80, 90 y 95 %), antes y después de recalibrar |
+| Utilidad para actuar | AUROC de detección de pacientes con error alto; respuesta de `σ` a perturbaciones crecientes |
+| Costo | Tiempo de entrenamiento, tiempo de inferencia por paciente y memoria de GPU |
 
 ### Protocolo
 
-1. **La prueba de factibilidad va primero** (T-004): medir el tiempo por optimización antes de fijar cuántos pacientes y cuántas evaluaciones por paciente admite la búsqueda.
-2. **División por paciente:** 70/15/15 para entrenamiento, validación y test, estratificada por protocolo cuando aplique. Nunca por plan ni por vóxel.
-3. **El test no se toca** hasta la evaluación final; los modelos se seleccionan con validación. La búsqueda que genera etiquetas solo usa pacientes de entrenamiento.
-4. **Semillas:** al menos tres por configuración; se reportan la media y la desviación.
-5. **Estadística:** prueba de Wilcoxon de rangos con signo, pareada por paciente; corrección de Holm si hay comparaciones múltiples; tamaño del efecto.
-6. **Ablaciones:** medir qué aporta cada componente (rasgos de entrada, número de evaluaciones de la búsqueda, refinamiento posterior).
-7. **Trazabilidad:** todo experimento se lanza desde una configuración versionada y produce un `RunRecord` (C8).
+1. **La línea base va primero.** Ningún método de incertidumbre empieza hasta que B0 tenga un *dose score* razonable en validación.
+2. **División oficial de OpenKBP:** 200/40/100. Nunca por vóxel ni por corte.
+3. **El test no se toca** hasta la ejecución final. Todo ajuste se hace en validación: hiperparámetros, tasa de dropout, número de muestras, factor de recalibración, cuantil conformal, puntuación por paciente y umbrales ([P7](00-constitucion.md)).
+4. **Selección del modelo:** el checkpoint con mejor *dose score* en validación.
+5. **Número de muestras:** se comprueba que `μ` y `σ` se estabilizan con el `T` elegido (gráfica de `σ` media frente a `T`).
+6. **Semillas:** cada configuración se fija con su semilla. Los miembros de un ensemble dan, además, la variabilidad entre semillas de la línea base.
+7. **Estadística:**
+   - Exactitud entre métodos: prueba de Wilcoxon de rangos con signo, pareada por paciente, con corrección de Holm si hay comparaciones múltiples, y tamaño del efecto.
+   - Spearman, AUROC y cobertura: intervalos de confianza por *bootstrap* sobre pacientes.
+   - Se reporta media ± desviación, no solo promedios.
+8. **Pruebas fuera de distribución:** perturbaciones de intensidad creciente sobre los pacientes de test (ruido en la TC, borrar un órgano, desplazar o deformar un PTV) y pacientes con estructuras faltantes.
+9. **Congelar antes del test:** la configuración y los checkpoints finales se fijan en un commit antes de la ejecución final, que se hace una sola vez.
+10. **Trazabilidad:** todo experimento se lanza desde una configuración versionada y produce un `RunRecord` (C7).
+11. **Honestidad:** se muestran los casos donde el método falla y se declaran las limitaciones: un dataset, un sitio, planes de referencia automáticos y ninguna evaluación clínica ([P4](00-constitucion.md)).

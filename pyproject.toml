@@ -1,23 +1,27 @@
 [project]
 name = "radoptima"
 version = "0.1.0"
-description = "Agente que decide los parámetros del optimizador en la planificación de radioterapia"
+description = "Predicción de la dosis 3D de radioterapia con estimación de incertidumbre"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-    "clarabel>=0.9",
-    "cvxpy>=1.5",
-    "gymnasium>=1.0",
-    "h5py>=3.11",
     "hydra-core>=1.3",
+    "matplotlib>=3.9",
     "mlflow-skinny>=2.20",
-    "numpy>=1.26,<2.4", # PortPy 1.2.2 falla con NumPy 2.4 o posterior
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
     "scipy>=1.13",
-    "scs>=3.2",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "typer>=0.12",
 ]
+
+# PyTorch se elige al crear el entorno: `uv sync --extra cpu` o `uv sync --extra cuda` (T-006).
+# La versión es la misma en los dos para que los resultados se puedan comparar
+[project.optional-dependencies]
+cpu = ["torch>=2.14.1,<2.15"]
+cuda = ["torch>=2.14.1,<2.15"]
 
 [project.scripts]
 radoptima = "radoptima.entrypoints.cli:app"
@@ -29,8 +33,6 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.9",
 ]
-data = ["dvc>=3.59"]
-feasibility = ["portpy>=1.2.2", "psutil>=6.0"]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -41,6 +43,23 @@ packages = ["src/radoptima"]
 
 [tool.uv]
 default-groups = ["dev"]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,7 +75,7 @@ select = ["E", "F", "W", "I", "UP", "B", "D", "N", "T20", "SIM", "RUF"]
 ignore = [
     "D105",   # los métodos mágicos no necesitan docstring
     "D107",   # __init__ se documenta en la clase
-    "N803",   # la notación matemática usa mayúsculas (A)
+    "N803",   # la notación matemática usa mayúsculas (T, M, K)
     "N806",
     "RUF001", # la documentación en español usa caracteres no ASCII
     "RUF002",
@@ -75,43 +94,48 @@ convention = "google"
 root_package = "radoptima"
 include_external_packages = true
 
+# Regla de dependencias de .sdd/02-arquitectura.md: cada capa solo importa las de debajo,
+# y los módulos separados por «|» no se importan entre sí.
 [[tool.importlinter.contracts]]
-name = "domain no conoce ninguna capa interna"
-type = "forbidden"
-source_modules = ["radoptima.domain"]
-forbidden_modules = ["radoptima.ports", "radoptima.application", "radoptima.agents", "radoptima.adapters", "radoptima.entrypoints"]
+name = "capas del paquete"
+type = "layers"
+layers = [
+    "radoptima.entrypoints",
+    "radoptima.reporting | radoptima.training | radoptima.uncertainty",
+    "radoptima.evaluation | radoptima.models | radoptima.data",
+    "radoptima.contracts",
+]
 
 [[tool.importlinter.contracts]]
-name = "ports solo conoce domain"
+name = "las utilidades no conocen ninguna capa"
 type = "forbidden"
-source_modules = ["radoptima.ports"]
-forbidden_modules = ["radoptima.application", "radoptima.agents", "radoptima.adapters", "radoptima.entrypoints"]
+source_modules = ["radoptima.seeding", "radoptima.tracking"]
+forbidden_modules = [
+    "radoptima.contracts",
+    "radoptima.data",
+    "radoptima.models",
+    "radoptima.training",
+    "radoptima.uncertainty",
+    "radoptima.evaluation",
+    "radoptima.reporting",
+    "radoptima.entrypoints",
+]
 
 [[tool.importlinter.contracts]]
-name = "application no conoce implementaciones"
+name = "contratos y métricas no dependen de herramientas"
 type = "forbidden"
-source_modules = ["radoptima.application"]
-forbidden_modules = ["radoptima.agents", "radoptima.adapters", "radoptima.entrypoints"]
+source_modules = ["radoptima.contracts", "radoptima.evaluation"]
+forbidden_modules = ["hydra", "mlflow", "typer"]
 
+# Datos, métricas y figuras trabajan con NumPy (convenciones de .sdd/03-contratos.md)
 [[tool.importlinter.contracts]]
-name = "agents no conoce adaptadores"
+name = "PyTorch solo en modelos, entrenamiento e incertidumbre"
 type = "forbidden"
-source_modules = ["radoptima.agents"]
-forbidden_modules = ["radoptima.adapters", "radoptima.entrypoints"]
-
-[[tool.importlinter.contracts]]
-name = "adapters solo conoce ports y domain"
-type = "forbidden"
-source_modules = ["radoptima.adapters"]
-forbidden_modules = ["radoptima.application", "radoptima.agents", "radoptima.entrypoints"]
-
-[[tool.importlinter.contracts]]
-name = "los adaptadores son independientes entre sí"
-type = "independence"
-modules = ["radoptima.adapters.datasets", "radoptima.adapters.solvers", "radoptima.adapters.storage", "radoptima.adapters.tracking"]
-
-[[tool.importlinter.contracts]]
-name = "domain no depende de herramientas"
-type = "forbidden"
-source_modules = ["radoptima.domain", "radoptima.ports"]
-forbidden_modules = ["cvxpy", "gymnasium", "h5py", "hydra", "mlflow", "typer"]
+source_modules = [
+    "radoptima.contracts",
+    "radoptima.data",
+    "radoptima.evaluation",
+    "radoptima.reporting",
+    "radoptima.tracking",
+]
+forbidden_modules = ["torch"]

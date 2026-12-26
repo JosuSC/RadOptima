@@ -1,0 +1,3 @@
+# MC Dropout (guía, §4.1.1): solo el dropout activo; la normalización sigue en modo evaluación
+method: mc_dropout
+samples: 30 # T: se comprueba que μ y σ se estabilizan

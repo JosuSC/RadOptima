@@ -1,0 +1,5 @@
+# Pruebas fuera de distribución (SPEC-003): niveles crecientes de cada perturbación.
+# Son valores iniciales: se revisan en validación (T-025)
+ct_noise: [50, 100, 200, 400] # desviación típica, en la escala de la TC
+drop_oars: [1, 2, 3] # número de órganos borrados
+shift_targets: [5, 10, 15, 20] # mm; con 30 mm, hasta el 40 % del PTV sale de la región válida

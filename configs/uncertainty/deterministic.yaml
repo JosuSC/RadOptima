@@ -1,0 +1,3 @@
+# Línea base: una sola pasada, sin incertidumbre
+method: deterministic
+samples: 1

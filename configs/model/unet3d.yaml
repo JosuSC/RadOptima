@@ -1,0 +1,8 @@
+# U-Net 3D de la línea base (guía, §3.1). Valores iniciales: se ajustan en validación
+name: unet3d
+in_channels: 9
+levels: 4
+base_channels: 16
+norm: instance
+dropout: 0.2
+dropout_in: [bottleneck, decoder]

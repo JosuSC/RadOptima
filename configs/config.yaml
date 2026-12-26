@@ -1,13 +1,18 @@
-# Configuración raíz. Se cambia por línea de comandos: radoptima config seed=1 solver.name=SCS
+# Configuración raíz. Se cambia por línea de comandos:
+#   radoptima config seed=1 model.dropout=0.3 uncertainty=mc_dropout
 defaults:
-  - dataset: portpy
-  - solver: cvxpy_reference
-  - agent: template
-  - env: default
+  - dataset: openkbp
+  - model: unet3d
+  - train: default
+  - uncertainty: deterministic
+  - predict: default
+  - perturbation: default
   - experiment: default
   - _self_
 
 seed: 0
 paths:
   data: data
+  checkpoints: checkpoints
+  results: results
   runs: mlruns

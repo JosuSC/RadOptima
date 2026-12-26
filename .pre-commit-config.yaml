@@ -18,10 +18,10 @@ repos:
   - repo: local
     hooks:
       - id: no-patient-data
-        name: sin datos de pacientes ni resultados
+        name: sin datos de pacientes, resultados ni modelos
         language: fail
-        entry: Los datos y resultados no van a git (P5 de la constitución)
-        files: ^(data|results|mlruns)/|\.(h5|hdf5|mat|dcm|nii|nii\.gz|nrrd|npy|npz|parquet)$
+        entry: Los datos, resultados y modelos entrenados no van a git (P5 de la constitución)
+        files: ^(data|results|mlruns|checkpoints)/|\.(h5|hdf5|mat|dcm|nii|nii\.gz|nrrd|npy|npz|parquet|pt|pth|ckpt|safetensors)$
       - id: ruff-check
         name: ruff (lint)
         entry: uv run ruff check --fix

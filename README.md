@@ -1,11 +1,17 @@
 # RadOptima
-🧠 Harnessing Machine Learning and Mathematical Optimization to revolutionize radiotherapy planning — delivering precision where it matters most, protecting healthy tissues, and pushing the boundaries of personalized cancer treatment. 🧬🎯
+🧠 Predicción de la dosis 3D de radioterapia con estimación de incertidumbre: que el modelo diga, junto a cada predicción, cuánto confía en ella, y marque los casos que necesitan revisión humana. 🧬🎯
 
-## Documentación del proyecto
+## El proyecto
 
-Toda la especificación está en [`.sdd/`](.sdd/README.md), siguiendo *Spec-Driven Development*: constitución, especificación, arquitectura, contratos, datos, metodología, buenas prácticas, flujo de git, tareas y decisiones.
+Proyecto de Machine Learning del Equipo 8 (MATCOM): *Optimización de la Planificación de Radioterapia*.
 
-**Plan de trabajo:** [lista de tareas](docs/Tareas.md) hasta la entrega final.
+El [estado del arte](Estado_del_Arte_Equipo8.pdf) (fuente en [`main.tex`](main.tex)) identifica como brecha abierta la **cuantificación de la incertidumbre de la predicción de dosis**: las redes predicen la dosis con exactitud, pero responden con la misma seguridad en un caso fácil que en uno raro. Partimos de una U-Net 3D entrenada en OpenKBP y medimos si su incertidumbre (MC Dropout, ensembles y TTA) se relaciona con el error, está calibrada y sirve para decidir qué casos revisar.
+
+| Documento | Para qué sirve |
+|---|---|
+| [Guía del flujo](guia_incertidumbre.md) | Qué es la incertidumbre y cómo se hace cada fase, paso a paso |
+| [Especificación (`.sdd/`)](.sdd/README.md) | Hipótesis, criterios de éxito, arquitectura, contratos, datos, metodología y decisiones |
+| [Lista de tareas](docs/Tareas.md) | Qué hay que hacer, en qué orden, qué espera a qué y quién lo hace |
 
 ## Cómo contribuir
 
@@ -20,22 +26,52 @@ Los detalles están en [`.sdd/07-flujo-git.md`](.sdd/07-flujo-git.md).
 Hace falta [uv](https://docs.astral.sh/uv/getting-started/installation/) (en Windows: `winget install astral-sh.uv`) y Python 3.11, 3.12 o 3.13.
 
 ```bash
-uv sync                       # crea el entorno con las versiones exactas
+uv sync --extra cpu           # crea el entorno con las versiones exactas
 uv run pre-commit install     # activa las comprobaciones antes de cada commit
 ```
+
+El extra elige la variante de PyTorch, y hay que repetirlo cada vez que se ejecute `uv sync`; `uv run` no lo necesita:
+
+| Extra | Para quién | Descarga de PyTorch en Windows |
+|---|---|---|
+| `cpu` | Todo el equipo | 124 MB |
+| `cuda` | Solo quien entrena con una GPU de NVIDIA | 2,0 GB |
 
 | Para | Comando |
 |---|---|
 | Ejecutar los tests | `uv run pytest` |
 | Revisar el estilo | `uv run ruff check .` y `uv run ruff format .` |
-| Comprobar las reglas entre capas | `uv run lint-imports` |
-| Ver la configuración de un experimento | `uv run radoptima config seed=1` |
+| Comprobar las reglas entre módulos | `uv run lint-imports` |
+| Ver la configuración de un experimento | `uv run radoptima config seed=1 uncertainty=mc_dropout` |
+| Descargar OpenKBP (536 MB; si se corta, repetirlo) | `uv run radoptima fetch` |
+| Preparar los pacientes descargados (unos minutos, 280 MB) | `uv run radoptima prepare` |
 | Ver los experimentos registrados | `uvx mlflow@3.19.0 ui --backend-store-uri sqlite:///mlruns/mlflow.db` |
 
-Los datos de pacientes van en `data/` y nunca se suben a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
+Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
 
-## Calcular en la nube
+## Entrenar
 
-Los cálculos pesados se hacen en Google Colab, para no descargar los datos por nuestra red ([ADR-015](.sdd/09-decisiones.md#adr-015)):
+Con `uv sync --extra cuda` instalado, esto debe responder `True`:
 
-[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JosuSC/RadOptima/blob/josue-feature/notebooks/2026-12-24_josue_t004-nube.ipynb) Mejora de los planes al cambiar los pesos (T-004)
+```bash
+uv run python -c "import torch; print(torch.cuda.is_available())"
+```
+
+```bash
+uv run radoptima train train.epochs=100 seed=0   # empieza un entrenamiento
+uv run radoptima train --resume <run_id>         # continúa uno cortado
+```
+
+Cada entrenamiento guarda su mejor modelo en `checkpoints/<run_id>/best.pt`.
+
+## Predecir con incertidumbre
+
+```bash
+uv run radoptima predict uncertainty=mc_dropout predict.runs=[<run_id>]
+uv run radoptima predict uncertainty=tta predict.runs=[<run_id>]
+uv run radoptima predict uncertainty=ensemble uncertainty.members=3 predict.runs=[<a>,<b>,<c>]
+```
+
+Las predicciones de validación quedan en `results/predictions/<run_id>/`. El test se rechaza: se reserva para la ejecución final.
+
+El entrenamiento principal lo hace Ronald en su portátil, y las redes del ensemble se pueden repartir en Kaggle ([ADR-012](.sdd/09-decisiones.md#adr-012)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.

@@ -1,275 +1,247 @@
 # Arquitectura
 
-> **Versión v1, 2026-12-22.** Decidida en los ADR [ADR-005](09-decisiones.md#adr-005) a [ADR-008](09-decisiones.md#adr-008). Sustituye a la propuesta v0.
+> **Propuesta, 2026-12-25.** Recogida en [ADR-008](09-decisiones.md#adr-008), pendiente de revisión del equipo.
 
 ## 1. Drivers
 
-La arquitectura existe para resolver bien un bucle que se repite miles de veces: **el agente propone unos parámetros θ, el optimizador recalcula el plan y el evaluador lo puntúa** (formulación en [01-especificacion.md](01-especificacion.md)).
+El flujo del proyecto es lineal y caro al principio: **se entrena una red (o varias), se predice cada paciente con varios métodos de incertidumbre y se evalúan las predicciones muchas veces** (guía, §1). La arquitectura existe para que entrenar y predecir se hagan una sola vez y todo lo demás se pueda repetir sin GPU.
 
 ### Escenarios de calidad
 
 | ID | Atributo | Escenario medible | Cómo lo garantiza la arquitectura |
 |---|---|---|---|
-| QA-1 | Rendimiento del bucle | El entrenamiento alcanza las reoptimizaciones por minuto que fije la prueba de factibilidad (T-004) | Solver rápido con *warm start* (ADR-006), datos submuestreados (pipeline DVC) y entornos en paralelo (ADR-008) |
-| QA-2 | Reproducibilidad | Desde un commit, `dvc repro` y la configuración Hydra de cada experimento regeneran las tablas y figuras del informe | DVC para los datos, Hydra para la configuración y MLflow con commit y semilla (ADR-007) |
-| QA-3 | Independencia del dataset | Añadir un dataset cuesta un adaptador y una etapa DVC, sin tocar `domain` ni `application` | Puertos y adaptadores (ADR-005) |
-| QA-4 | Testabilidad | La suite de tests de contrato corre en menos de un minuto y sin datos reales | Puertos sustituibles por dobles de prueba y casos sintéticos |
-| QA-5 | Trabajo en paralelo | Cinco personas trabajan en módulos distintos con pocos conflictos | Fronteras explícitas entre módulos y contratos versionados |
-| QA-6 | Portabilidad | Funciona en Windows, en Linux y en un notebook en la nube | Paquete Python puro, dependencias fijadas y rutas por configuración |
+| QA-1 | Reproducibilidad | Desde un commit, la configuración y la semilla de cada ejecución regeneran las tablas y figuras del informe | Hydra para la configuración, MLflow con commit y semilla ([ADR-004](09-decisiones.md#adr-004)) y predicciones guardadas con su ejecución |
+| QA-2 | Comparación justa | Todos los métodos se miden con el mismo código, los mismos pacientes y las mismas métricas | Un único módulo `evaluation` que solo recibe predicciones guardadas (C3) y nunca importa la red |
+| QA-3 | Evaluar sin recalcular | Repetir toda la Fase 4 no exige GPU ni volver a ejecutar la red | Las predicciones (`μ` y `σ`) se guardan en disco (C3) |
+| QA-4 | Resistencia a cortes | Si se corta un entrenamiento, se pierde como mucho el trabajo desde el último checkpoint | Checkpoints frecuentes y predicción por paciente que salta los ya hechos |
+| QA-5 | Testabilidad | La suite de tests corre en menos de un minuto, en CPU y sin datos reales | Volúmenes sintéticos diminutos y métricas que son funciones puras de NumPy |
+| QA-6 | Trabajo en paralelo | Cada integrante trabaja en su fase con pocos conflictos | Un módulo por fase de la guía y contratos entre módulos ([03-contratos.md](03-contratos.md)) |
+| QA-7 | Portabilidad | Funciona en Windows, en Linux y en un notebook en la nube | Paquete Python puro, dependencias fijadas con uv y rutas por configuración |
 
 ### Restricciones
 
-- Plazo de un curso y un equipo de cinco estudiantes.
+- Plazo de un curso: la meta interna es el 17 de enero de 2027 ([ADR-011](09-decisiones.md#adr-011)).
 - Solo herramientas gratuitas y de código abierto.
-- Los datos no pueden ir a git ni redistribuirse (licencias).
-- Cómputo y ancho de banda limitados ([ADR-011](09-decisiones.md#adr-011)).
+- Los datos no van a git ni se redistribuyen.
+- GPU limitada: el entrenamiento principal se hace en una sola GPU de 8 GB ([ADR-012](09-decisiones.md#adr-012)).
 
-## 2. Estilo: híbrido
+## 2. Estilo: paquete modular por etapas
 
-- **Núcleo hexagonal (puertos y adaptadores).** El bucle agente–optimizador vive en un paquete Python, `radoptima`. El dominio y la aplicación dependen de interfaces (puertos), nunca de un dataset, un solver o una herramienta concretos.
-- **Pipeline de datos con DVC.** La preparación de los datos, que es cara y determinista, se declara como etapas con caché: solo se recalcula lo que cambió.
+- **Un paquete Python, `radoptima`**, con un módulo por responsabilidad y una regla de dependencias que verifica `import-linter` ([§5](#5-vista-de-componentes-el-paquete-radoptima)).
+- **Etapas que se comunican por disco.** Cada etapa lee lo que dejó la anterior (casos preparados, checkpoints, predicciones, métricas) y escribe su salida con el identificador de su ejecución. Así una etapa se repite sin repetir las anteriores.
+- **La CLI es la raíz de composición:** es el único sitio que conecta los módulos y lee la configuración.
 
-Así se itera rápido donde más se itera (modelos y agentes) y se gana reproducibilidad donde más cuesta (datos). Las alternativas descartadas están en [ADR-005](09-decisiones.md#adr-005).
+Las alternativas descartadas (núcleo hexagonal, solo notebooks, pipeline DVC) están en [ADR-008](09-decisiones.md#adr-008).
 
 ## 3. Vista de contexto (C4, nivel 1)
 
 ```mermaid
 flowchart LR
     team["Equipo 8"] -->|"lanza experimentos y lee resultados"| sys["RadOptima"]
-    sys -->|"descarga datasets"| src["Fuentes de datos: Hugging Face, Zenodo, GitHub"]
+    sys -->|"descarga datos, cargador y métricas oficiales"| src["OpenKBP en GitHub"]
+    sys -->|"entrena y predice en GPU"| gpu["GPU del portátil de Ronald; Kaggle de apoyo"]
     team -->|"pull requests"| gh["GitHub: repositorio y CI"]
     gh -->|"lint, import-linter y tests"| sys
 ```
 
-## 4. Vista de contenedores (C4, nivel 2)
+## 4. Vista del flujo de datos
 
 ```mermaid
 flowchart LR
-    subgraph local["Máquina del investigador"]
-        dvc["Pipeline de datos (DVC)"]
-        store[("Case Store en data/, HDF5")]
-        pkg["Paquete radoptima: CLI y notebooks"]
-        mlf[("MLflow en mlruns/")]
-        rep["Informe: tablas y figuras"]
-    end
-    src["Fuentes de datos"] --> dvc
-    dvc -->|"Case (C1)"| store
-    store --> pkg
-    pkg -->|"RunRecord (C8)"| mlf
-    mlf --> rep
+    f["fetch: clonar OpenKBP en una revisión fija"] --> p["prepare: CSV a PatientSample (C1)"]
+    p --> t["train: U-Net 3D"]
+    t --> ck[("checkpoints/")]
+    ck --> pr["predict: método de incertidumbre (C4)"]
+    p --> pr
+    pr --> pd[("results/predictions/")]
+    pd --> c["calibrate: ajustar en validación (C5)"]
+    c --> pd
+    pd --> e["evaluate: métricas (C6)"]
+    p --> e
+    e --> m[("results/metrics/")]
+    m --> r["report: tablas y figuras"]
 ```
 
-| Contenedor | Responsabilidad | Tecnología | Qué va a git |
-|---|---|---|---|
-| Pipeline de datos | Descargar, canonizar, submuestrear, calcular rasgos y dividir | DVC + funciones del paquete | `dvc.yaml`, `params.yaml` y `dvc.lock`, sin datos |
-| Case Store | Casos canónicos listos para optimizar | HDF5 con matrices CSR, mapeado en memoria | Nada |
-| Paquete `radoptima` | Entorno, solvers, evaluador, agentes y experimentos | Python | Todo el código |
-| MLflow | Registro de ejecuciones, métricas y artefactos | MLflow con almacenamiento local | Nada (`mlruns/`) |
-| Informe | Tablas y figuras finales | Módulo `reporting` y notebooks | Solo el código |
+| Etapa | Entrada | Salida | Módulo | ¿GPU? |
+|---|---|---|---|---|
+| `fetch` | Repositorio oficial de OpenKBP | `data/raw/open-kbp/` y la revisión descargada | `data` | No |
+| `prepare` | `data/raw/open-kbp/` | `data/processed/<split>/<patient_id>.npz` | `data` | No |
+| `train` | Casos preparados de entrenamiento y validación | `checkpoints/<run_id>/` | `training` | Sí |
+| `predict` | Casos preparados y uno o varios checkpoints | `results/predictions/<run_id>/<patient_id>.npz` | `uncertainty` | Sí |
+| `calibrate` | Predicciones de validación (ajuste) y de test (aplicación) | Predicciones recalibradas, con su propio `run_id` | `uncertainty` | No |
+| `evaluate` | Predicciones y dosis reales | `results/metrics/<run_id>/per_patient.parquet` y agregados en MLflow | `evaluation` | No |
+| `report` | Métricas de varias ejecuciones | Tablas y figuras en `results/report/` | `reporting` | No |
 
-## 5. Vista de componentes (C4, nivel 3): el paquete `radoptima`
+- Todas las carpetas de salida están en `.gitignore` ([04-datos.md](04-datos.md#reglas-de-manejo-de-datos)).
+- Cada salida guarda el `run_id` que la produjo, y MLflow guarda la configuración, el commit y la semilla de ese `run_id` (C7).
+- La etapa `calibrate` nunca ajusta con pacientes de test ([P7](00-constitucion.md)).
+
+## 5. Vista de componentes: el paquete `radoptima`
 
 ```mermaid
 flowchart TB
     subgraph entry["entrypoints"]
-        cli["CLI con Typer, raíz de composición"]
-        nb["notebooks"]
+        cli["CLI con Typer y Hydra: raíz de composición"]
     end
-    subgraph agents["agents"]
-        ag["B0-B2 y modelo que predice θ"]
+    subgraph top["capa de procesos"]
+        tr["training"]
+        un["uncertainty"]
+        rep["reporting"]
     end
-    subgraph app["application"]
-        env["PlanningEnv"]
-        run["ExperimentRunner"]
-        base["BaselineSuite"]
+    subgraph mid["capa de piezas"]
+        da["data"]
+        mo["models"]
+        ev["evaluation"]
     end
-    subgraph adapters["adapters"]
-        ds["datasets/"]
-        sv["solvers/"]
-        st["storage/"]
-        tr["tracking/"]
-    end
-    subgraph ports["ports"]
-        p["DatasetAdapter, CaseStore, Optimizer, Evaluator, Agent, RunTracker"]
-    end
-    subgraph domain["domain"]
-        d["contratos C1-C8, DVH, métricas y puntuación S"]
-    end
-    entry --> app
-    entry --> agents
-    entry -->|"compone"| adapters
-    agents --> app
-    app --> ports
-    adapters -.->|"implementan"| ports
-    ports --> domain
+    co["contracts: C1, C3 y C6"]
+    util["seeding y tracking"]
+    entry --> top
+    entry --> util
+    top --> mid
+    mid --> co
 ```
 
 ### Regla de dependencias
 
-| Capa | Puede importar | No puede importar |
-|---|---|---|
-| `domain` | Solo librerías externas (NumPy, SciPy) | Ninguna capa interna |
-| `ports` | `domain` | `application`, `adapters`, `agents`, `entrypoints` |
-| `application` | `ports`, `domain` | `adapters`, `agents`, `entrypoints` |
-| `agents` | `application`, `ports`, `domain` | `adapters`, `entrypoints` |
-| `adapters` | `ports`, `domain` | Otros adaptadores, `application`, `agents`, `entrypoints` |
-| `entrypoints` | Todas (es la raíz de composición) | — |
+| Capa | Módulos | Puede importar | No puede importar |
+|---|---|---|---|
+| 1 | `entrypoints` | Todo (es la raíz de composición) | — |
+| 2 | `training`, `uncertainty`, `reporting` | Las capas 3 y 4, y las utilidades | Los otros módulos de su capa, `entrypoints` |
+| 3 | `data`, `models`, `evaluation` | La capa 4 | Los otros módulos de su capa y las capas superiores |
+| 4 | `contracts` | Solo librerías externas (NumPy) | Ningún módulo del paquete |
+| — | `seeding`, `tracking` | Solo librerías externas | Ningún otro módulo del paquete |
 
-- `entrypoints` es el único sitio donde se crean los adaptadores concretos y se inyectan en la aplicación.
-- Las implementaciones que viven en `domain` (por ejemplo, el evaluador clínico) cumplen su puerto de forma estructural, porque los Protocols de Python no exigen importarlos.
-- `import-linter` hace cumplir esta regla en la CI (ver [§10](#10-funciones-de-aptitud)).
+Consecuencias que importan:
+- `evaluation` no conoce `models` ni `data`: mide igual cualquier predicción, venga del método que venga (QA-2).
+- `data` y `models` no se conocen: la red recibe tensores, no pacientes.
+- PyTorch solo se usa en `models`, `training`, `uncertainty` y `seeding`. Los datos, las métricas y las figuras trabajan con NumPy.
+- `training` y `uncertainty` no se conocen: los checkpoints se guardan y se cargan con funciones de `models`.
+- `import-linter` hace cumplir la regla en la CI (ver [§10](#10-funciones-de-aptitud)).
 
 ### Módulos
 
-| Módulo | Contenido | Contratos |
-|---|---|---|
-| `domain` | Tipos de C1–C8, cálculo de DVH, métricas, puntuación `S` y el evaluador clínico | C1–C3, C5, C8 |
-| `ports` | Protocols de Python (interfaces) | [P1–P6](03-contratos.md#puertos) |
-| `application` | `PlanningEnv`, `ExperimentRunner` y `BaselineSuite` | C6 |
-| `adapters/datasets` | Un adaptador por dataset; de momento, PortPy | P1 |
-| `adapters/storage` | `Hdf5CaseStore` | P2 |
-| `adapters/solvers` | `CvxpyReferenceOptimizer` y `TorchProjectedGradientOptimizer` | P3 (C4) |
-| `adapters/tracking` | `MlflowRunTracker` | P6 |
-| `agents` | Líneas base B0–B2 y el modelo que predice θ | P5 (C7) |
-| `entrypoints` | CLI y raíz de composición | — |
-
-## 6. Vista del pipeline de datos
-
-```mermaid
-flowchart LR
-    f["fetch: descarga y SHA-256"] --> c["canonicalize: adaptador a Case"]
-    c --> d["downsample: vóxeles y beamlets"]
-    c --> ft["features: rasgos anatómicos"]
-    c --> sp["splits: por paciente"]
-    d --> out1[("Case Store")]
-    ft --> out2[("features.parquet")]
-    sp --> out3[("splits.json")]
-```
-
-| Etapa | Entrada | Salida (en `data/`) | Parámetros (`params.yaml`) |
+| Módulo | Contenido | Contratos | Fase de la guía |
 |---|---|---|---|
-| `fetch` | Fuente oficial del dataset | `raw/<dataset>/` y su manifiesto de checksums | Dataset, versión o revisión, subconjunto de pacientes |
-| `canonicalize` | `raw/<dataset>/` | `cases/<dataset>/<case_id>.h5` | Mapeo de nombres a TG-263 |
-| `downsample` | `cases/…` | `cases_ds/<factor>/…` | Factores de submuestreo de vóxeles y beamlets |
-| `features` | `cases/…` | `features/<dataset>.parquet` | Lista de rasgos |
-| `splits` | `cases/…` | `splits/<dataset>.json` | Semilla, proporciones 70/15/15 y estratificación |
+| `contracts` | Tipos `PatientSample`, `DosePrediction` y los de las métricas | C1, C3, C6 | — |
+| `data` | Descarga y carga de OpenKBP, tensor de entrada y normalización, aumentos con intercambio de parótidas y perturbaciones fuera de distribución | C1, C2 | 1 y 3 |
+| `models` | U-Net 3D con dropout, y guardado y carga de checkpoints | C2 | 2 |
+| `training` | Bucle de entrenamiento, pérdida L1 en la región válida, precisión mixta, reanudación y selección por el *dose score* de validación | C2, C7 | 2 |
+| `uncertainty` | MC Dropout, deep ensemble y TTA; escalado de `σ` y predicción conformal | C3, C4, C5 | 3 |
+| `evaluation` | *Dose score*, *DVH score* y error por estructura; correlación, calibración, curvas de rechazo, AUROC, respuesta a perturbaciones y pruebas estadísticas | C6 | 4 |
+| `reporting` | Tablas y figuras del informe (guía, §5.4 y §5.5) | C6 | 4 |
+| `seeding` | Fija las semillas de Python, NumPy y PyTorch, y deriva las de cada parte de una ejecución | — | — |
+| `tracking` | Interfaz `RunTracker` y su implementación en MLflow | C7 | — |
+| `entrypoints` | CLI: un comando por etapa del flujo | — | — |
 
-- En git solo van `dvc.yaml`, `params.yaml` y `dvc.lock`, que guarda el hash de cada salida.
-- No hay remoto DVC, porque las licencias impiden compartir los datos. Cada miembro descarga de la fuente oficial y ejecuta `dvc repro`; los hashes garantizan que todos obtienen lo mismo.
-
-## 7. Vista de ejecución: el bucle de entrenamiento
+## 6. Vista de ejecución: predicción con MC Dropout
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant A as Agente
-    participant E as PlanningEnv
-    participant S as Optimizer
-    participant V as Evaluator
-    participant T as RunTracker
-    A->>E: reset(case_id)
-    E->>S: optimize(case, θ₀)
-    S-->>E: Plan
-    E->>V: evaluate(case, Plan)
-    V-->>E: Evaluation (S₀)
-    E-->>A: observación
-    loop hasta stop, todos los criterios cumplidos o máximo de pasos
-        A->>E: step(acción)
-        E->>E: ajusta θ
-        E->>S: optimize(case, θ, warm_start = plan anterior)
-        S-->>E: Plan
-        E->>V: evaluate(case, Plan)
-        V-->>E: Evaluation (S)
-        E-->>A: observación y recompensa ΔS − c
+    participant C as CLI
+    participant D as data
+    participant U as uncertainty
+    participant M as models
+    C->>M: cargar checkpoint
+    C->>U: MCDropout(modelo, T)
+    loop cada paciente sin predicción guardada
+        C->>D: cargar PatientSample y construir el tensor
+        U->>M: modo evaluación y solo el dropout activo
+        loop T pasadas
+            U->>M: forward(tensor)
+            U->>U: pasar a Gy y guardar los vóxeles válidos
+        end
+        U->>U: media y desviación de cada vóxel
+        U-->>C: DosePrediction (μ, σ)
+        C->>C: guardar results/predictions/run_id/patient_id.npz
     end
-    A->>T: métricas del episodio
 ```
 
-### Paralelismo (ADR-008)
+- De cada pasada solo se conservan los vóxeles de la región válida: con T = 30 son unos 30 MB en el paciente mediano y unos 220 MB en el mayor. A disco solo van `μ` y `σ` (R-10).
+- La función que reactiva el dropout deja la normalización en modo evaluación; un test lo comprueba (guía, §7.2).
 
-```mermaid
-flowchart LR
-    L["Proceso principal: agente que aprende"] <-->|"acciones y observaciones"| V["Entorno vectorizado"]
-    V --- W1["Worker 1: caso y solver"]
-    V --- W2["Worker 2: caso y solver"]
-    V --- Wn["Worker n: caso y solver"]
-    CS[("Case Store mapeado en memoria")] -.-> W1
-    CS -.-> W2
-    CS -.-> Wn
-```
+## 7. Formatos en disco
 
-- Cada worker abre su caso desde el Case Store mapeado en memoria: entre procesos solo viajan observaciones y acciones, nunca las matrices grandes.
-- El número de workers se configura (`env.num_workers`) según los núcleos y la memoria disponibles.
-- Si hay GPU, el solver rápido puede resolver lotes de casos a la vez.
+| Qué | Dónde | Formato |
+|---|---|---|
+| Datos originales | `data/raw/open-kbp/` | CSV del repositorio oficial |
+| Casos preparados | `data/processed/<split>/<patient_id>.npz` | Volúmenes de C1, comprimidos |
+| Modelos | `checkpoints/<run_id>/` | Pesos, estado del optimizador y época, para reanudar |
+| Predicciones | `results/predictions/<run_id>/<patient_id>.npz` | C3: solo los vóxeles de la región válida, en `float32` |
+| Métricas | `results/metrics/<run_id>/` | Tabla por paciente en Parquet y agregados en MLflow |
+| Informe | `results/report/` | Figuras y tablas |
 
 ## 8. Vista de despliegue
 
 | Entorno | Qué corre | Notas |
 |---|---|---|
-| Portátil de cada investigador (Windows o Linux) | Todo: pipeline DVC, experimentos e interfaz de MLflow | Entorno de Python fijado con uv ([ADR-012](09-decisiones.md#adr-012)) |
-| Notebook en la nube (opcional) | Entrenamientos largos con GPU | Se clona el repo, se instala el paquete y se descargan los datos en la propia sesión; el notebook solo llama a la CLI |
-| GitHub Actions | Lint, `import-linter` y tests unitarios, de contrato y de equivalencia | Nunca usa datos reales, solo casos sintéticos |
+| Portátil de cada integrante (Windows o Linux) | Preparación de datos, tests, evaluación, informe e interfaz de MLflow | Entorno fijado con uv ([ADR-005](09-decisiones.md#adr-005)) |
+| Portátil de Ronald, con GPU ([ADR-012](09-decisiones.md#adr-012)) | Entrenamiento principal y predicciones | Cada checkpoint se copia fuera del portátil, y las predicciones se comparten con el equipo |
+| Cuaderno de Kaggle, opcional | Redes del ensemble | Clona el repositorio, instala el paquete, descarga OpenKBP en la propia sesión y solo llama a la CLI |
+| GitHub Actions | Lint, `import-linter` y tests | Nunca usa datos reales, solo volúmenes sintéticos |
 
 ## 9. Aspectos transversales
 
 | Aspecto | Decisión |
 |---|---|
-| Configuración | Hydra con los grupos `dataset/`, `solver/`, `agent/`, `env/` y `experiment/`, y *multirun* para semillas y barridos. Nada fijo en el código |
-| Registro de experimentos | MLflow local: la configuración como parámetros, el commit como etiqueta, métricas globales y por caso, y artefactos (ADR-007) |
-| Semillas | Una función central fija las semillas de Python, NumPy y PyTorch al empezar cada ejecución |
-| Logging | Módulo `logging` estándar con un formato común; nada de `print` dentro del paquete |
-| Caché | DVC para los datos; en cada worker, caché en memoria de los casos abiertos |
-| Errores del solver | Se informan en `Plan.status`, nunca como excepción; el entorno los convierte en una penalización o en el fin del episodio |
-| Unidades y nombres | Gy, mm y grados (IEC 61217); estructuras en TG-263 (ver [03-contratos.md](03-contratos.md)) |
+| Configuración | Hydra con los grupos `dataset/`, `model/`, `train/`, `uncertainty/`, `predict/`, `perturbation/` y `experiment/`, y *multirun* para semillas y barridos. Nada fijo en el código |
+| Registro de experimentos | MLflow local: la configuración como parámetros, el commit como etiqueta, métricas globales y por paciente, y artefactos ([ADR-004](09-decisiones.md#adr-004)) |
+| Semillas | `seed_everything` fija las de Python, NumPy y PyTorch al empezar cada ejecución. Las máscaras de MC Dropout y los remuestreos del bagging dependen de la semilla |
+| No determinismo | En GPU se documenta qué operaciones no son deterministas y cuánto varían los resultados |
+| Región válida | Toda pérdida y toda métrica se calcula dentro de la región donde la dosis es válida (`possible_dose_mask`) |
+| Unidades | Se trabaja normalizado y se reporta siempre en Gy (C2) |
+| Logging | Módulo `logging` estándar; nada de `print` dentro del paquete |
 | Seguridad | Ni datos, ni credenciales, ni tokens en git; las claves van en variables de entorno |
 
 ## 10. Funciones de aptitud
 
-Son comprobaciones automáticas que impiden que la arquitectura se degrade con el tiempo. Todas corren en la CI (T-006):
+Son comprobaciones automáticas que impiden que la arquitectura se degrade. Corren en la CI:
 
 | Función | Qué protege |
 |---|---|
-| `import-linter` con la [regla de dependencias](#regla-de-dependencias) | El estilo hexagonal (QA-3, QA-5) |
-| Tests de contrato de cada adaptador | Que cualquier dataset, solver o tracker cumpla su puerto (QA-3, QA-4) |
-| Tests de equivalencia entre los dos solvers | Que el solver rápido no se aleje de la referencia (ADR-006) |
-| Benchmark de reoptimizaciones por minuto | Que el bucle no se vuelva más lento sin que nadie lo note (QA-1) |
+| `import-linter` con la [regla de dependencias](#regla-de-dependencias) | Que la evaluación siga siendo independiente de la red (QA-2) y que los módulos sigan separados (QA-6) |
+| Tests de las métricas contra el código oficial de OpenKBP, en casos sintéticos | Que nuestros números sean comparables con el desafío (RNF-06) |
+| Test de MC Dropout: el dropout cambia entre pasadas y la normalización no | Que la incertidumbre se genere como dice la guía |
+| Test del volteo: al voltear se intercambian las parótidas | Que no se enseñe anatomía incorrecta |
+| Test de calibración con datos gaussianos sintéticos: un `σ` correcto cubre la fracción nominal | Que el código de cobertura y de recalibración no esté sesgado |
 
 ## 11. Puntos de extensión
 
-- **Agente con LLM:** las acciones de `PlanningEnv` se pueden exponer como herramientas (*tool calling*), como hace OpenGray, sin cambiar el núcleo.
-- **Servicio:** si algún día hace falta distribuir el cálculo, el puerto `Optimizer` se envuelve en un servicio (por ejemplo, con FastAPI) sin tocar a quien lo usa.
-- **Dataset nuevo:** un adaptador más una etapa DVC.
-- **Solver nuevo:** otra implementación del puerto `Optimizer` que pase los tests de equivalencia.
+- **Método de incertidumbre nuevo:** otra implementación de C4 que produzca una `DosePrediction`; la evaluación no cambia.
+- **Recalibrador nuevo:** otra implementación de C5.
+- **Dataset nuevo:** otro cargador que produzca `PatientSample` (C1), por ejemplo GDP-HMM si algún día vuelve a ser accesible.
+- **Registro distinto:** otra implementación de `RunTracker` (C7), por ejemplo una tabla CSV.
 
 ## 12. Estructura del repositorio
 
-Es la estructura final. Lo que aún no existe llega con su tarea ([08-tareas.md](08-tareas.md)).
+Lo que aún no existe llega con su tarea ([lista de tareas](../docs/Tareas.md)).
 
 ```text
 RadOptima/
 ├── .sdd/                      especificación
 ├── .github/                   plantilla de PR y CI
 ├── docs/                      lista de tareas hasta la entrega
+├── main.tex, preamble.tex,    estado del arte (fuente) y su PDF
+│   refs.bib, Estado_del_Arte_Equipo8.pdf
+├── guia_incertidumbre.md      guía del flujo del proyecto
 ├── src/radoptima/
-│   ├── domain/                contratos C1–C8, DVH, métricas, puntuación S
-│   ├── ports/                 Protocols P1–P6
-│   ├── application/           PlanningEnv, ExperimentRunner, BaselineSuite
-│   ├── adapters/
-│   │   ├── datasets/          portpy/
-│   │   ├── solvers/           cvxpy_reference.py, torch_projected_gradient.py
-│   │   ├── storage/           hdf5_case_store.py
-│   │   └── tracking/          mlflow_tracker.py
-│   ├── agents/                baselines/, imitation/
+│   ├── contracts/             C1, C3 y C6
+│   ├── data/                  OpenKBP, tensor de entrada, aumentos, perturbaciones
+│   ├── models/                U-Net 3D y checkpoints
+│   ├── training/              bucle de entrenamiento y pérdidas
+│   ├── uncertainty/           MC Dropout, ensembles, TTA y recalibración
+│   ├── evaluation/            métricas y estadística
+│   ├── reporting/             tablas y figuras
+│   ├── tracking/              RunTracker y MLflow
+│   ├── seeding.py             semillas
 │   └── entrypoints/           cli.py (raíz de composición)
 ├── configs/                   configuración de Hydra por grupos
 ├── tests/                     unit/, contracts/, integration/
-├── notebooks/                 solo exploración
+├── notebooks/                 exploración y cuaderno de la nube
 ├── scripts/                   pruebas puntuales, fuera del paquete
 ├── pyproject.toml, uv.lock    dependencias y versiones exactas
-├── dvc.yaml                   etapas del pipeline de datos
-├── params.yaml                parámetros de las etapas
-├── dvc.lock                   hashes de las salidas
 ├── data/                      fuera de git
+├── checkpoints/               fuera de git
 ├── mlruns/                    fuera de git
 └── results/                   fuera de git
 ```
@@ -279,16 +251,15 @@ RadOptima/
 | Necesidad | Tecnología | Estado |
 |---|---|---|
 | Lenguaje | Python, de 3.11 a 3.13 | Decidido |
-| Pipeline de datos | DVC | Decidido (ADR-005) |
-| Almacenamiento de casos | HDF5 (h5py) | Decidido (ADR-005) |
-| Cálculo numérico | NumPy y SciPy (matrices CSR) | Decidido |
-| Solver de referencia | CVXPY con Clarabel o SCS | Decidido (ADR-006) |
-| Solver rápido | PyTorch (matrices dispersas, CPU o GPU) | Decidido (ADR-006) |
-| Entorno | Gymnasium | Decidido |
-| Configuración | Hydra | Decidido (ADR-007) |
-| Experimentos | MLflow local | Decidido (ADR-007) |
-| Paralelismo | Entornos vectorizados en multiproceso | Decidido (ADR-008) |
+| Redes neuronales | PyTorch 2.14, la misma versión en todos los equipos: `cuda` (CUDA 13.0) donde se entrena y `cpu` en el resto y en la CI | Decidido ([ADR-010](09-decisiones.md#adr-010)) |
+| Transformaciones 3D | MONAI | Opcional, solo si ahorra tiempo ([ADR-010](09-decisiones.md#adr-010)) |
+| Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
+| Métricas de OpenKBP | Módulo propio con NumPy, comprobado contra el código oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
+| Cálculo numérico y estadística | NumPy y SciPy (Spearman, Wilcoxon) | Decidido |
+| AUROC | scikit-learn | Instalado (T-006) |
+| Figuras | Matplotlib | Instalado (T-006) |
+| Configuración | Hydra | Decidido ([ADR-004](09-decisiones.md#adr-004)) |
+| Experimentos | MLflow local | Decidido ([ADR-004](09-decisiones.md#adr-004)) |
 | Calidad | pytest, ruff, import-linter, pre-commit y GitHub Actions | Decidido |
-| Búsqueda bayesiana | Optuna | Propuesto |
-| CLI | Typer | En uso (T-006) |
-| Gestor de entornos | uv | Decidido (ADR-012) |
+| CLI | Typer | En uso (T-003) |
+| Gestor de entornos | uv | Decidido ([ADR-005](09-decisiones.md#adr-005)) |

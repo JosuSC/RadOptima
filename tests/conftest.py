@@ -1,54 +1,77 @@
-"""Casos sintéticos: diminutos, deterministas y sin datos reales."""
+"""Paciente sintético, diminuto y sin datos reales, y un registro de MLflow ya creado."""
+
+import shutil
+from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
-from scipy.sparse import csr_matrix
 
-from radoptima.domain.contracts import (
-    Beam,
-    Case,
-    ClinicalCriterion,
-    Prescription,
-    Provenance,
-    Structure,
-)
+from radoptima.contracts import PatientSample
+from radoptima.tracking.mlflow_tracker import MlflowRunTracker
+
+# Centro y radio de cada estructura, como fracción del lado del volumen. Los PTV no se solapan
+SPHERES = {
+    "PTV70": ((0.50, 0.40, 0.50), 0.14),
+    "PTV63": ((0.50, 0.40, 0.75), 0.10),
+    "PTV56": ((0.50, 0.40, 0.25), 0.10),
+    "Brainstem": ((0.50, 0.65, 0.80), 0.08),
+    "SpinalCord": ((0.50, 0.70, 0.45), 0.08),
+    "RightParotid": ((0.25, 0.50, 0.65), 0.08),
+    "LeftParotid": ((0.75, 0.50, 0.65), 0.08),
+    "Esophagus": ((0.50, 0.60, 0.20), 0.08),
+    "Larynx": ((0.50, 0.25, 0.35), 0.08),
+    "Mandible": ((0.50, 0.20, 0.65), 0.08),
+}
 
 
-@pytest.fixture
-def case_fields() -> dict:
-    """Campos válidos de un caso con 6 vóxeles, 4 beamlets y 2 haces."""
-    dense = np.abs(np.random.default_rng(0).normal(size=(6, 4)))
-    return {
-        "case_id": "synthetic:001",
-        "site": "prostate",
-        "prescription": Prescription(dose_gy=60.0, fractions=30, target="PTV"),
-        "structures": {
-            "PTV": Structure(
-                name="PTV",
-                original_name="PTV",
-                voxel_indices=np.array([0, 1, 2]),
-                voxel_volumes_cc=np.array([1.0, 1.0, 1.0]),
-                volume_cc=3.0,
-                fraction_in_grid=1.0,
-            ),
-            # El segundo vóxel es del borde, y un cuarto del órgano queda sin calcular
-            "Rectum": Structure(
-                name="Rectum",
-                original_name="RECTUM",
-                voxel_indices=np.array([3, 4]),
-                voxel_volumes_cc=np.array([1.0, 0.5]),
-                volume_cc=2.0,
-                fraction_in_grid=0.75,
-            ),
-        },
-        "voxel_positions_mm": np.array([[10.0 * i, 0.0, 0.0] for i in range(6)]),
-        "influence_matrix": csr_matrix(dense),
-        "beams": (Beam(0, 0.0, 0.0, 0.0, 0, 2), Beam(1, 90.0, 0.0, 0.0, 2, 2)),
-        "criteria": (ClinicalCriterion("Rectum", "V40Gy", 35.0),),
-        "provenance": Provenance("synthetic", "1", "CC0", "tests"),
+def make_patient(
+    size: int = 16, missing: tuple[str, ...] = (), seed: int = 0, **changes: object
+) -> PatientSample:
+    """Paciente de `size`³ vóxeles sin las estructuras `missing`; `changes` cambia campos."""
+    generator = np.random.default_rng(seed)
+    grid = np.stack(np.meshgrid(*[(np.arange(size) + 0.5) / size] * 3, indexing="ij"))
+
+    def distance(center: tuple[float, float, float]) -> np.ndarray:
+        return np.sqrt(((grid - np.reshape(center, (3, 1, 1, 1))) ** 2).sum(axis=0))
+
+    body = distance((0.5, 0.5, 0.5)) < 0.48
+    masks = {name: distance(center) < radius for name, (center, radius) in SPHERES.items()}
+    dose = 70 * np.exp(-((distance(SPHERES["PTV70"][0]) / 0.35) ** 2)) * body
+    fields = {
+        "patient_id": f"pt_{seed}",
+        "split": "train",
+        "ct": np.where(body, 1024 + generator.normal(0, 30, body.shape), 0),
+        "structures": {name: mask for name, mask in masks.items() if name not in missing},
+        "possible_dose_mask": body,
+        "voxel_size_mm": (3.5, 3.5, 2.0),
+        "dose_gy": dose,
     }
+    return PatientSample(**(fields | changes))
 
 
 @pytest.fixture
-def case(case_fields: dict) -> Case:
-    return Case(**case_fields)
+def make_sample() -> Callable[..., PatientSample]:
+    return make_patient
+
+
+@pytest.fixture
+def sample() -> PatientSample:
+    return make_patient()
+
+
+@pytest.fixture(scope="session")
+def _mlflow_database(tmp_path_factory) -> Path:
+    """Crear las tablas de MLflow tarda segundos: se hace una vez y cada test copia el archivo."""
+    folder = tmp_path_factory.mktemp("mlflow")
+    MlflowRunTracker(folder, "plantilla")
+    return folder / "mlflow.db"
+
+
+@pytest.fixture
+def mlruns(tmp_path, _mlflow_database) -> Path:
+    """Carpeta de MLflow vacía, propia de cada test."""
+    folder = tmp_path / "mlruns"
+    folder.mkdir()
+    shutil.copy(_mlflow_database, folder)
+    return folder

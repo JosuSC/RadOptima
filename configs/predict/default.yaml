@@ -1,0 +1,8 @@
+# Predicción con modelos entrenados (SPEC-010)
+runs: [] # run_id de los entrenamientos: uno, o los miembros del ensemble
+split: validation
+final_test: false # solo en la ejecución final (T-029): sin esto, el test se rechaza (P7)
+device: auto
+# Prueba fuera de distribución: una de las de configs/perturbation y su nivel
+perturbation: null
+level: null
