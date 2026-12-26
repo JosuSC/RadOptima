@@ -40,19 +40,14 @@ _STRUCTURE_COLORS = [
 ]
 
 
+_COLOR_MAP = {
+    name: _STRUCTURE_COLORS[i % len(_STRUCTURE_COLORS)] for i, name in enumerate(STRUCTURES)
+}
+
+
 def _color_for(structure_name: str) -> str:
     """Devuelve el color asignado a una estructura."""
-    idx = list(STRUCTURES).index(structure_name)
-    return _STRUCTURE_COLORS[idx % len(_STRUCTURE_COLORS)]
-
-
-def _contour_mask(mask: NDArray[np.bool_], slice_idx: int, axis: int) -> NDArray[np.bool_]:
-    """Extrae la máscara 2D de una estructura en el corte dado."""
-    if axis == 0:
-        return mask[slice_idx, :, :]
-    if axis == 1:
-        return mask[:, slice_idx, :]
-    return mask[:, :, slice_idx]
+    return _COLOR_MAP[structure_name]
 
 
 def plot_axial_tc_with_contours(
@@ -347,9 +342,16 @@ def plot_axial_comparison(
         size = shape[axis]
         slice_idx = size // 2
 
-    n_panels = 5 if (prediction is not None and sample.dose_gy is not None) else 2
-    if prediction is not None and sample.dose_gy is None:
-        n_panels = 3  # TC, dosis predicha, incertidumbre (si hay)
+    # Calcular cuántos paneles se van a dibujar realmente, para no dejar ejes vacíos.
+    n_panels = 1  # TC + contornos (siempre)
+    if sample.dose_gy is not None:
+        n_panels += 1  # dosis real
+    if prediction is not None:
+        n_panels += 1  # dosis predicha
+    if sample.dose_gy is not None and prediction is not None:
+        n_panels += 1  # error |real − predicha|
+    if prediction is not None and prediction.std_gy is not None:
+        n_panels += 1  # incertidumbre σ
 
     fig, axes = plt.subplots(1, n_panels, figsize=figsize, constrained_layout=True)
     if n_panels == 1:
