@@ -5,18 +5,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from hydra import compose, initialize_config_dir
 from mlflow.tracking import MlflowClient
-from omegaconf import OmegaConf
 from typer.testing import CliRunner
 
-from radoptima.contracts import (
-    DosePrediction,
-    load_prediction,
-    load_sample,
-    save_prediction,
-    save_sample,
-)
+from radoptima.contracts import load_prediction, load_sample
 from radoptima.entrypoints.cli import app
 from radoptima.evaluation.accuracy import evaluate_accuracy
 from radoptima.evaluation.uncertainty_quality import evaluate_uncertainty
@@ -24,38 +16,6 @@ from radoptima.evaluation.uncertainty_quality import evaluate_uncertainty
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
 SOURCE = "prediccion"
 N_PATIENTS = 8
-
-
-@pytest.fixture
-def predicted(tmp_path, make_sample):
-    """Guarda una predicción de 8 pacientes como la deja `radoptima predict`, sin usar la red."""
-
-    def build(*overrides, method="mc_dropout", missing_organs=None):
-        splits = [f"dataset.splits.validation={N_PATIENTS}", f"uncertainty={method}"]
-        with initialize_config_dir(str(CONFIGS), version_base="1.3"):
-            config = OmegaConf.to_container(compose("config", overrides=[*splits, *overrides]))
-        del config["train"]
-        folder = tmp_path / "results" / "predictions" / SOURCE
-        for seed in range(N_PATIENTS):
-            generator = np.random.default_rng(seed)
-            std = generator.uniform(0.5, 3, (16,) * 3)
-            dose = 50 + (1 + seed / 4) * std * generator.standard_normal(std.shape)
-            missing = (missing_organs or {}).get(seed, ())
-            sample = make_sample(seed=seed, split="validation", missing=missing, dose_gy=dose)
-            save_sample(sample, tmp_path / "data/processed/validation" / f"pt_{seed}.npz")
-            region = sample.possible_dose_mask
-            prediction = DosePrediction(
-                patient_id=f"pt_{seed}",
-                method=method,
-                n_samples=1 if method == "deterministic" else 30,
-                mean_gy=50.0 * region,
-                std_gy=None if method == "deterministic" else std * region,
-            )
-            save_prediction(prediction, region, folder / f"pt_{seed}.npz")
-        (folder / "config.yaml").write_text(OmegaConf.to_yaml(config), encoding="utf-8")
-        return folder
-
-    return build
 
 
 @pytest.fixture
@@ -137,7 +97,8 @@ def test_perturbed_input_only_measures_the_uncertainty(predicted, run, outputs):
     result = run()
     assert result.exit_code == 0, result.output
     folder, table, record = outputs()
-    expected = ["method", "perturbation", "level", "score.body", "score.structures"]
+    expected = ["method", "calibration", "perturbation", "level"]
+    expected += ["score.body", "score.structures"]
     assert list(table.columns) == expected
     assert set(table["perturbation"]) == {"ct_noise"}
     assert set(table["level"]) == {100}

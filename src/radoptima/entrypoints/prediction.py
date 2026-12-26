@@ -39,7 +39,7 @@ def start_prediction(settings: DictConfig) -> str:
     config = _checked(OmegaConf.to_container(settings, resolve=True))
     trainings = _trainings(config)
     # La red ve los datos como en su entrenamiento, aunque la configuración haya cambiado después
-    config = {key: value for key, value in config.items() if key != "train"}
+    config = {key: value for key, value in config.items() if key not in ("train", "calibrate")}
     config |= {"dataset": trainings[0]["dataset"], "model": trainings[0]["model"]}
     method = _build_method(config, trainings)
     patients = runs.prepared_patients(config, config["predict"]["split"])
@@ -55,6 +55,8 @@ def resume_prediction(settings: DictConfig, run_id: str) -> str:
     if not (folder / runs.CONFIG).is_file():
         raise ValueError(f"No hay nada que continuar en {folder}")
     config = _checked(runs.read_yaml(folder / runs.CONFIG))
+    if runs.recalibration(config):
+        raise ValueError(f"{run_id} es una recalibración: repítela con radoptima calibrate")
     method = _build_method(config, _trainings(config))
     patients = runs.prepared_patients(config, config["predict"]["split"])
     tracker = runs.open_tracker(config)

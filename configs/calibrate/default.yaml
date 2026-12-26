@@ -1,0 +1,7 @@
+# Recalibración de la incertidumbre de una predicción guardada (SPEC-012)
+fit: null # run_id de la predicción de validación con la que se ajusta (P7)
+apply: null # run_id de la predicción que se recalibra: la misma, o la de test
+method: conformal # conformal (un cuantil por nivel) o scaling (un solo factor)
+level: 0.95 # nivel con el que se ajusta el factor de scaling
+levels: ${evaluate.levels} # niveles de conformal: los que después se evalúan
+sigma_offset: 0.1 # Gy que se suman a σ, para poder cubrir los vóxeles con σ = 0
