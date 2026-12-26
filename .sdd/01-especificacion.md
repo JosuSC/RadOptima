@@ -73,7 +73,7 @@ Una red que predice la dosis responde con la misma seguridad en un caso fácil q
 | RNF-03 | **Portabilidad:** funciona en Windows, en Linux y en un notebook en la nube. |
 | RNF-04 | **Calidad:** tests, lint sin errores y CI en verde antes de integrar. |
 | RNF-05 | **Licencias:** no se redistribuye ningún dato y se cumple la licencia de OpenKBP. |
-| RNF-06 | **Comparabilidad:** la exactitud se mide con el código de métricas oficial de OpenKBP, para que los números se puedan comparar con el desafío. |
+| RNF-06 | **Comparabilidad:** la exactitud se mide con las métricas oficiales de OpenKBP, comprobadas contra su código, para que los números se puedan comparar con el desafío. |
 
 ## 6. Criterios de aceptación del proyecto
 
@@ -81,7 +81,7 @@ Hay dos niveles, como en cualquier hipótesis que puede no cumplirse. Todo se mi
 
 **Obligatorio.** El proyecto es un éxito si cumple los cuatro:
 
-- **CA-01:** la línea base U-Net 3D reporta el *dose score* y el *DVH score*, en total y por estructura, en validación y en test, con el código oficial.
+- **CA-01:** la línea base U-Net 3D reporta el *dose score* y el *DVH score*, en total y por estructura, en validación y en test, con las métricas oficiales.
 - **CA-02:** MC Dropout, un deep ensemble y TTA se evalúan con el mismo protocolo: exactitud de `μ`, correlación entre error e incertidumbre, curva de calibración, curva de rechazo, AUROC de detección y costo.
 - **CA-03:** el eje de calibración queda completo: cobertura de los tres métodos antes y después de recalibrar, con escalado de `σ` y con predicción conformal ([ADR-009](09-decisiones.md#adr-009)).
 - **CA-04:** todos los resultados del informe se pueden regenerar desde el repositorio (RNF-01).

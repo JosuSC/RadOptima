@@ -168,12 +168,12 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 
 ### ADR-013
 
-**Cargador de OpenKBP propio, comprobado contra el oficial (precisa ADR-007)**
+**Cargador y métricas de OpenKBP propios, comprobados contra los oficiales (precisa ADR-007)**
 
-- **Contexto:** ADR-007 dice que se usa el cargador oficial en lugar de escribir uno. Al usarlo se ve que entrega lotes con los canales al final, pensados para TensorFlow, y que su paquete importa Keras al cargarse.
-- **Decisión:** leer los CSV con un módulo propio (`radoptima.data.openkbp`) que produce `PatientSample`, y comprobar que coincide con el oficial. La división y las métricas oficiales de ADR-007 no cambian.
-- **Alternativas:** usar el código oficial tal cual: obliga a instalar Keras y otras librerías, o a esquivar sus importaciones, y después a convertir igualmente cada paciente.
-- **Consecuencias:** menos dependencias y un solo formato en el proyecto. Los volúmenes de los 340 pacientes son idénticos, vóxel a vóxel, a los del cargador oficial ([SPEC-005](specs/005-cargador.md)), así que los resultados siguen siendo comparables.
+- **Contexto:** ADR-007 dice que se usan el cargador y el código de métricas oficiales en lugar de escribirlos. Al usarlos se ve que su paquete importa Keras al cargarse, que el cargador entrega lotes pensados para TensorFlow y que las métricas solo leen archivos CSV.
+- **Decisión:** leer los CSV con `radoptima.data.openkbp` y calcular las métricas con `radoptima.evaluation.accuracy`, y comprobar que los dos coinciden con el código oficial. La división oficial de ADR-007 no cambia.
+- **Alternativas:** usar el código oficial tal cual: obliga a instalar Keras y otras librerías, o a esquivar sus importaciones, y a pasar cada predicción por un CSV en cada época de validación.
+- **Consecuencias:** menos dependencias y un solo formato en el proyecto. Los resultados siguen siendo comparables con el desafío: los volúmenes de los 340 pacientes son idénticos, vóxel a vóxel ([SPEC-005](specs/005-cargador.md)), y las métricas de los 40 pacientes de validación difieren como mucho en 4·10⁻⁶ Gy ([SPEC-008](specs/008-metricas-de-exactitud.md)).
 - **Fecha:** 2026-12-25. **Estado:** propuesta.
 
 ## Decisiones pendientes
