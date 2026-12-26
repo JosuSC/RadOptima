@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import yaml
 
-from radoptima.contracts import OARS, PatientSample
+from radoptima.contracts import OARS, PatientSample, load_sample
 from radoptima.data.tensors import TensorSpec
 from radoptima.tracking.mlflow_tracker import MlflowRunTracker
 
@@ -72,6 +72,39 @@ def prepared_patients(config: Mapping[str, Any], split: str) -> list[Path]:
             "Ejecuta antes radoptima prepare"
         )
     return patients
+
+
+def saved_prediction(settings: Mapping[str, Any], run_id: str) -> tuple[Path, dict[str, Any]]:
+    """Carpeta y configuración de una predicción guardada, con las rutas de ahora.
+
+    Los datos y el método son los suyos, aunque la configuración haya cambiado después.
+    """
+    folder = Path(settings["paths"]["results"]) / "predictions" / run_id
+    if not (folder / CONFIG).is_file():
+        raise ValueError(f"No hay ninguna predicción en {folder}")
+    return folder, read_yaml(folder / CONFIG) | {k: settings[k] for k in ("paths", "experiment")}
+
+
+def recalibration(config: Mapping[str, Any]) -> str | None:
+    """El método con el que se recalibró una predicción, o `None` si es la original."""
+    return config["calibrate"]["method"] if "calibrate" in config else None
+
+
+def predicted_patients(config: Mapping[str, Any], folder: Path) -> list[Path]:
+    """Los casos preparados que tienen predicción; da un error si la predicción está a medias."""
+    patients = prepared_patients(config, config["predict"]["split"])
+    predicted = [path for path in patients if (folder / path.name).is_file()]
+    missing = [
+        path.stem
+        for path in patients
+        if path not in predicted and fits_every_level(load_sample(path), config)
+    ]
+    if missing:
+        advice = f"Termínala con radoptima predict --resume {folder.name}"
+        if recalibration(config):
+            advice = "Es una recalibración cortada: repítela con radoptima calibrate"
+        raise ValueError(f"La predicción está incompleta: faltan {', '.join(missing)}. {advice}")
+    return predicted
 
 
 def fits_every_level(sample: PatientSample, config: Mapping[str, Any]) -> bool:

@@ -58,7 +58,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | pendiente | T-021 | 🖥️ Entrenar las redes del ensemble, todas con el mismo commit y la misma configuración: solo cambia la semilla | T-016; en Kaggle, también T-017 | **Ronald**, y quien entrene en Kaggle | Guía §4.1.2 |
 | hecha | T-022 | Programar las perturbaciones para las pruebas fuera de distribución: ruido en la TC, borrar órganos y desplazar los PTV | T-007 | Ronald | [SPEC-003](../.sdd/specs/003-perturbaciones.md), guía §4.2.3 |
 | hecha | T-023 | Métricas de calidad de la incertidumbre: Spearman, cobertura, curvas de rechazo y AUROC, y el comando `radoptima evaluate` | T-006, T-007 | Josué | [SPEC-011](../.sdd/specs/011-calidad-de-la-incertidumbre.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.2 |
-| pendiente | T-024 | Programar la recalibración: escalado de `σ` y predicción conformal | T-023 | Por asignar | [C5](../.sdd/03-contratos.md#c5-recalibrator), guía §4.2.1 |
+| hecha | T-024 | Programar la recalibración: escalado de `σ` y predicción conformal, y el comando `radoptima calibrate` | T-023 | Josué | [SPEC-012](../.sdd/specs/012-recalibracion.md), [C5](../.sdd/03-contratos.md#c5-recalibrator), guía §4.2.1 |
 | pendiente | T-025 | 🖥️ Generar y compartir las predicciones de validación con los tres métodos, también con perturbaciones. Las de MC Dropout y TTA se pueden adelantar sin esperar al ensemble (T-021) | T-016, T-018, T-019, T-020, T-021, T-022 | **Ronald** | Guía §4.1.4 |
 
 ## Fase 4: evaluación (8 al 13 de enero)

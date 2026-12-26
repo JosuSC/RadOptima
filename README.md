@@ -74,6 +74,14 @@ uv run radoptima predict uncertainty=ensemble uncertainty.members=3 predict.runs
 
 Las predicciones de validación quedan en `results/predictions/<run_id>/`. El test se rechaza: se reserva para la ejecución final.
 
+## Recalibrar la incertidumbre
+
+```bash
+uv run radoptima calibrate calibrate.method=conformal calibrate.fit=<run_id de validación> calibrate.apply=<run_id de validación o de test>
+```
+
+Corrige el tamaño de `σ` para que los intervalos cubran lo que prometen. Siempre se ajusta con validación, y deja unas predicciones nuevas en `results/predictions/<run_id>/`, que se evalúan como las demás ([SPEC-012](.sdd/specs/012-recalibracion.md)). El otro método es `calibrate.method=scaling`.
+
 ## Evaluar
 
 ```bash

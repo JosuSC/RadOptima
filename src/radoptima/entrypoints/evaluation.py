@@ -39,16 +39,12 @@ class Measures:
 def start_evaluation(settings: DictConfig) -> str:
     """Evalúa una predicción completa y devuelve el `run_id` de la evaluación."""
     current = OmegaConf.to_container(settings, resolve=True)
-    source_id, results = current["evaluate"]["run"], Path(current["paths"]["results"])
+    source_id = current["evaluate"]["run"]
     if not source_id:
         raise ValueError("Falta la predicción: añade evaluate.run=<run_id> de una predicción")
-    source = results / "predictions" / source_id
-    if not (source / runs.CONFIG).is_file():
-        raise ValueError(f"No hay ninguna predicción en {source}")
-    # Los datos y el método son los de la predicción, aunque la configuración haya cambiado después
-    config = runs.read_yaml(source / runs.CONFIG)
-    config |= {key: current[key] for key in ("evaluate", "paths", "experiment")}
-    patients = _predicted_patients(config, source)
+    source, config = runs.saved_prediction(current, source_id)
+    config |= {"evaluate": current["evaluate"]}
+    patients = runs.predicted_patients(config, source)
 
     # Se mide todo antes de abrir la ejecución: si algo falla, no queda ningún resultado a medias
     if config["predict"]["perturbation"] is None:
@@ -58,7 +54,7 @@ def start_evaluation(settings: DictConfig) -> str:
 
     tracker = runs.open_tracker(config)
     tags = {"stage": "evaluate", "parent_runs": source_id}
-    folder = runs.start_run(tracker, config, results / "metrics", tags)
+    folder = runs.start_run(tracker, config, Path(config["paths"]["results"]) / "metrics", tags)
     try:
         tables = {PER_PATIENT: pd.DataFrame(measures.rows)}
         if measures.curves:
@@ -72,23 +68,6 @@ def start_evaluation(settings: DictConfig) -> str:
         raise
     tracker.end_run("FINISHED")
     return folder.name
-
-
-def _predicted_patients(config: Mapping[str, Any], source: Path) -> list[Path]:
-    """Los casos preparados que tienen predicción; da un error si la predicción está a medias."""
-    patients = runs.prepared_patients(config, config["predict"]["split"])
-    predicted = [path for path in patients if (source / path.name).is_file()]
-    missing = [
-        path.stem
-        for path in patients
-        if path not in predicted and runs.fits_every_level(load_sample(path), config)
-    ]
-    if missing:
-        raise ValueError(
-            f"La predicción está incompleta: faltan {', '.join(missing)}. "
-            f"Termínala con radoptima predict --resume {source.name}"
-        )
-    return predicted
 
 
 def _measure(config: Mapping[str, Any], patients: Sequence[Path], source: Path) -> Measures:
@@ -148,6 +127,7 @@ def _identity(config: Mapping[str, Any], patient_id: str, method: str) -> dict[s
     return {
         "patient_id": patient_id,
         "method": method,
+        "calibration": runs.recalibration(config),
         "perturbation": predict["perturbation"],
         "level": predict["level"],
     }

@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.7 (borrador), 2026-12-26.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.8 (borrador), 2026-12-26.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -105,18 +105,23 @@ La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe
 
 ## C5 `Recalibrator`
 
-- `fit(predictions: Sequence[DosePrediction], samples: Sequence[PatientSample]) -> Recalibrator` ajusta con pacientes de **validación**.
-- `transform(prediction: DosePrediction) -> DosePrediction` devuelve una copia con `σ` recalibrada y `calibration` rellenado.
+- `fit(predictions: Iterable[DosePrediction], samples: Iterable[PatientSample]) -> Recalibrator` devuelve una copia ajustada con pacientes de **validación**. Los lee de uno en uno, para no tenerlos todos en memoria.
+- `transform(prediction: DosePrediction, mask: NDArray[bool]) -> DosePrediction` devuelve una copia con `σ` recalibrada y `calibration` rellenado. `mask` es la región válida: fuera de ella, `σ` sigue siendo 0 (C3).
 
 | Implementación | Qué ajusta | Intervalo resultante |
 |---|---|---|
-| `SigmaScaling` | Un factor `s` tal que `μ ± z·s·σ` tenga la cobertura nominal en validación | `μ ± z·s·σ` |
-| `Conformal` | Para cada nivel `1 − α`, el cuantil `q` de los residuos normalizados `\|y − μ\| / σ` en validación | `μ ± q·σ` |
+| `SigmaScaling` | Un factor `s` tal que `μ ± z·s·(σ + σ₀)` tenga la cobertura nominal en validación, al 95 % | `μ ± z·s·(σ + σ₀)` |
+| `Conformal` | Para cada nivel, el cuantil `q` de los residuos normalizados `\|y − μ\| / (σ + σ₀)` en validación, con la corrección por número de pacientes | `μ ± q·(σ + σ₀)` |
 
-**Parámetros:** `calibration` guarda `sigma_scale`, con `σ` ya multiplicada por él, o un cuantil por nivel, como `q_95`, con `σ` sin cambiar. Con cuantiles, el intervalo de cada nivel usa el suyo.
+- `σ₀` es un margen fijo de 0,1 Gy en la región válida. Sin él, ningún factor cubre los vóxeles con `σ` = 0. No cambia el orden de los vóxeles ni el de los pacientes.
+- La cobertura es la media de los pacientes, y todos pesan igual. Con `K` pacientes, el cuantil del nivel `p` busca una cobertura de `p·(K + 1)/K`, así que hacen falta al menos `p/(1 − p)`: 19 para el 95 %.
+
+**Parámetros:** `calibration` guarda `sigma_offset`, que es `σ₀` ya sumado a `σ`, y además `sigma_scale`, con `σ` ya multiplicada por él, o un cuantil por nivel, como `q_95`, sin multiplicar. Con cuantiles, el intervalo de cada nivel usa el suyo.
 
 **Garantías**
-- `fit` lanza un error si recibe un paciente que no sea de validación ([P7](00-constitucion.md)).
+- `fit` lanza un error si recibe un paciente que no sea de validación ([P7](00-constitucion.md)), sin dosis de referencia, sin `σ` o ya recalibrado.
+- Recalibrar no cambia `μ`, Spearman, `ause` ni AUROC; solo la cobertura y la anchura de los intervalos.
+- Con `Conformal`, la cobertura media en pacientes nuevos es al menos la nominal, sin suponer que los errores sean normales ([SPEC-012](specs/012-recalibracion.md)). Es una media: un paciente concreto puede quedar por debajo.
 - La garantía de cobertura de la predicción conformal supone intercambiabilidad entre pacientes. Vóxel a vóxel es solo una aproximación, porque los vóxeles no son independientes (guía, §7.2).
 
 ## C6 Métricas
@@ -189,3 +194,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.5 | 2026-12-25 | C6: tipos de los resultados, vóxeles de las métricas DVH y *DVH score* de un conjunto (T-013, [SPEC-008](specs/008-metricas-de-exactitud.md)). C7: `run_id` y `resume_run` (T-015, [SPEC-009](specs/009-entrenamiento.md)) |
 | v0.6 | 2026-12-25 | C4: transformaciones de TTA, garantías de `μ` y `σ` y comprobación de los miembros de un ensemble (T-018 a T-020, [SPEC-010](specs/010-metodos-de-incertidumbre.md)) |
 | v0.7 | 2026-12-26 | C5: qué guarda `calibration`. C6: cobertura por zonas, anchura de los intervalos, cobertura de referencia, `ause` normalizada y resumen por pacientes; `coverage@0.95` pasa a `coverage_95`. C7: `per_patient` en CSV (T-023, [SPEC-011](specs/011-calidad-de-la-incertidumbre.md)) |
+| v0.8 | 2026-12-26 | C5: margen `sigma_offset`, nivel con el que se ajusta `s`, corrección del cuantil por número de pacientes, entradas que `fit` rechaza y región válida en `transform` (T-024, [SPEC-012](specs/012-recalibracion.md)) |

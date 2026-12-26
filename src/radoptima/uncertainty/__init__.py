@@ -10,13 +10,17 @@ from radoptima.uncertainty.methods import (
     combine,
     one_at_a_time,
 )
+from radoptima.uncertainty.recalibration import Conformal, Recalibrator, SigmaScaling
 
 __all__ = [
     "TTA",
+    "Conformal",
     "Deterministic",
     "DoseNetwork",
     "Ensemble",
     "MCDropout",
+    "Recalibrator",
+    "SigmaScaling",
     "UncertaintyMethod",
     "combine",
     "one_at_a_time",
