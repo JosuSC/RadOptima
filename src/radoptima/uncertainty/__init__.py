@@ -1,1 +1,23 @@
-"""Fase 3: métodos de incertidumbre (C4) y recalibración (C5)."""
+"""Fase 3: MC Dropout, deep ensemble y TTA (C4), y recalibración de `σ` (C5)."""
+
+from radoptima.uncertainty.methods import (
+    TTA,
+    Deterministic,
+    DoseNetwork,
+    Ensemble,
+    MCDropout,
+    UncertaintyMethod,
+    combine,
+    one_at_a_time,
+)
+
+__all__ = [
+    "TTA",
+    "Deterministic",
+    "DoseNetwork",
+    "Ensemble",
+    "MCDropout",
+    "UncertaintyMethod",
+    "combine",
+    "one_at_a_time",
+]

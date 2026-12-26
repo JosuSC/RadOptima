@@ -1,4 +1,4 @@
-"""Aumento de datos: volteo, giro y traslación (T-010, SPEC-007).
+"""Volteo, giro y traslación: al azar para entrenar (SPEC-007) y fijos para TTA (SPEC-010).
 
 Los volúmenes llevan los tres ejes espaciales al final, `(…, x, y, z)`. El plano axial son los dos
 primeros; el tercero es el de los cortes.
@@ -32,6 +32,38 @@ class AugmentationSettings:
     flip_lr: bool
     rotation_deg: float
     translation_vox: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpatialTransform:
+    """Una transformación concreta que se puede deshacer: volteo, giro y traslación, en orden."""
+
+    flip_lr: bool = False
+    rotation_deg: float = 0.0
+    translation_vox: tuple[int, int, int] = (0, 0, 0)
+
+    def apply_to_input(self, inputs: NDArray, spec: TensorSpec) -> NDArray:
+        """Transforma el tensor de entrada de la red."""
+        if self.flip_lr:
+            inputs = mirror_input(inputs, spec)
+        if self.rotation_deg:
+            inputs = rotate_input(inputs, self.rotation_deg)
+        return translate(inputs, self.translation_vox)
+
+    def undo(self, output: NDArray[np.float32], spec: TensorSpec) -> NDArray[np.float32]:
+        """Devuelve cada vóxel de la salida a su sitio.
+
+        Los que la transformación sacó del volumen no tienen predicción: quedan como `NaN`.
+        """
+        restored = self._undo(output, spec)
+        predicted = self._undo(np.ones_like(output), spec) > 0.999
+        return np.where(predicted, restored, np.float32(np.nan))
+
+    def _undo(self, volume: NDArray, spec: TensorSpec) -> NDArray:
+        volume = translate(volume, [-shift for shift in self.translation_vox])
+        if self.rotation_deg:
+            volume = rotate(volume, -self.rotation_deg, smooth=True)
+        return mirror(volume, spec) if self.flip_lr else volume
 
 
 def augment(

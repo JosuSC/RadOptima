@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.5 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.6 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -91,7 +91,7 @@ La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe
 | `Deterministic` | Una pasada con el dropout apagado: la línea base | — |
 | `MCDropout` | `T` pasadas en modo evaluación con **solo** las capas de dropout activas | `T` (20 a 30) |
 | `Ensemble` | Una pasada por miembro; los miembros solo difieren en la semilla | Lista de `M` checkpoints |
-| `TTA` | Una pasada por transformación de la entrada, deshaciendo la transformación en la salida | Lista de `K` transformaciones |
+| `TTA` | Una pasada por transformación de la entrada, deshaciendo la transformación en la salida | Lista de `K` transformaciones (18): `configs/uncertainty/tta.yaml` |
 | `Bagging` (si da tiempo) | Igual que `Ensemble`, con miembros entrenados con muestras con reemplazo | Lista de `M` checkpoints |
 
 **Garantías**
@@ -99,6 +99,9 @@ La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe
 - Con la misma semilla, el resultado es el mismo, salvo el no determinismo documentado de la GPU.
 - No modifica el `PatientSample` que recibe.
 - Las combinaciones (por ejemplo, ensemble con MC Dropout) también cumplen este contrato.
+- Cada predicción se pasa a Gy, con los negativos a 0, antes de calcular `μ` y `σ`.
+- El resultado de un paciente no depende de qué otros se predicen ni en qué orden.
+- Los miembros de un ensemble comparten configuración y solo difieren en la semilla; si no, `predict` los rechaza.
 
 ## C5 `Recalibrator`
 
@@ -178,3 +181,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.3 | 2026-12-25 | C2: `data` entrega el tensor como `ndarray`; PyTorch no se usa fuera de `models`, `training`, `uncertainty` y `seeding` (T-006) |
 | v0.4 | 2026-12-25 | C2: qué valor lleva el mapa de PTV si dos se solapan (T-009), y los valores negativos de la red se ponen a 0 al deshacer la normalización (T-014, [SPEC-006](specs/006-unet3d.md)) |
 | v0.5 | 2026-12-25 | C6: tipos de los resultados, vóxeles de las métricas DVH y *DVH score* de un conjunto (T-013, [SPEC-008](specs/008-metricas-de-exactitud.md)). C7: `run_id` y `resume_run` (T-015, [SPEC-009](specs/009-entrenamiento.md)) |
+| v0.6 | 2026-12-25 | C4: transformaciones de TTA, garantías de `μ` y `σ` y comprobación de los miembros de un ensemble (T-018 a T-020, [SPEC-010](specs/010-metodos-de-incertidumbre.md)) |

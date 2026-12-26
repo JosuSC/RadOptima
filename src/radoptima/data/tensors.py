@@ -61,4 +61,5 @@ def restore_dose(
     output: NDArray[np.float32], sample: PatientSample, spec: TensorSpec
 ) -> NDArray[np.float32]:
     """Pasa a Gy la salida de la red, `(x, y, z)`: sin negativos y 0 fuera de la región válida."""
-    return np.maximum(output, 0) * np.float32(spec.dose_scale_gy) * sample.possible_dose_mask
+    dose = np.maximum(output, 0) * np.float32(spec.dose_scale_gy)
+    return np.where(sample.possible_dose_mask, dose, np.float32(0))
