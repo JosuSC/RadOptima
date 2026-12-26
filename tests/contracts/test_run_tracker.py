@@ -10,8 +10,8 @@ def test_flatten_nested_config():
     assert dict(flatten({"a": {"b": 1, "c": {"d": 2}}, "e": 3})) == {"a.b": 1, "a.c.d": 2, "e": 3}
 
 
-def test_run_is_stored_with_config_commit_metrics_and_artifacts(tmp_path):
-    tracker = MlflowRunTracker(tmp_path / "runs", "prueba")
+def test_run_is_stored_with_config_commit_metrics_and_artifacts(tmp_path, mlruns):
+    tracker = MlflowRunTracker(mlruns, "prueba")
     assert isinstance(tracker, RunTracker)
     table = tmp_path / "per_patient.csv"
     table.write_text("patient_id,dose_score\npt_1,2.5\n", encoding="utf-8")
@@ -37,14 +37,14 @@ def test_run_is_stored_with_config_commit_metrics_and_artifacts(tmp_path):
         tracker.log_metrics({"dose_score": 1.0})
 
 
-def test_run_can_be_reopened(tmp_path):
-    first = MlflowRunTracker(tmp_path / "runs", "prueba")
+def test_run_can_be_reopened(mlruns):
+    first = MlflowRunTracker(mlruns, "prueba")
     first.start_run({"seed": 7}, {"git_commit": "abc"})
     run_id = first.run_id
     first.log_metrics({"loss": 2.0}, step=1)
     first.end_run("KILLED")
 
-    second = MlflowRunTracker(tmp_path / "runs", "prueba")
+    second = MlflowRunTracker(mlruns, "prueba")
     second.resume_run(run_id, {"git_commit_resumed": "def"})
     assert second.run_id == run_id
     assert second._client.get_run(run_id).info.status == "RUNNING"

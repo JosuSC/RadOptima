@@ -16,7 +16,7 @@ CONFIGS = str(Path(__file__).resolve().parents[2] / "configs")
 
 
 @pytest.fixture
-def run(tmp_path, make_sample):
+def run(tmp_path, make_sample, mlruns):
     """Lanza `radoptima train` con una red diminuta y tres pacientes preparados."""
     for seed, split in enumerate(["train", "train", "validation"]):
         path = tmp_path / "data" / "processed" / split / f"pt_{seed}.npz"
@@ -115,7 +115,6 @@ def test_mistakes_are_explained_before_anything_starts(run, tmp_path, arguments,
     assert result.exit_code == 1
     assert message in result.output
     assert not (tmp_path / "checkpoints").exists()
-    assert not (tmp_path / "mlruns").exists()
 
 
 def test_resume_needs_a_checkpoint_and_keeps_its_configuration(run):

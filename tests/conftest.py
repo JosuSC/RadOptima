@@ -1,11 +1,14 @@
-"""Paciente sintético: diminuto, determinista y sin datos reales."""
+"""Paciente sintético, diminuto y sin datos reales, y un registro de MLflow ya creado."""
 
+import shutil
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from radoptima.contracts import PatientSample
+from radoptima.tracking.mlflow_tracker import MlflowRunTracker
 
 # Centro y radio de cada estructura, como fracción del lado del volumen. Los PTV no se solapan
 SPHERES = {
@@ -55,3 +58,20 @@ def make_sample() -> Callable[..., PatientSample]:
 @pytest.fixture
 def sample() -> PatientSample:
     return make_patient()
+
+
+@pytest.fixture(scope="session")
+def _mlflow_database(tmp_path_factory) -> Path:
+    """Crear las tablas de MLflow tarda segundos: se hace una vez y cada test copia el archivo."""
+    folder = tmp_path_factory.mktemp("mlflow")
+    MlflowRunTracker(folder, "plantilla")
+    return folder / "mlflow.db"
+
+
+@pytest.fixture
+def mlruns(tmp_path, _mlflow_database) -> Path:
+    """Carpeta de MLflow vacía, propia de cada test."""
+    folder = tmp_path / "mlruns"
+    folder.mkdir()
+    shutil.copy(_mlflow_database, folder)
+    return folder
