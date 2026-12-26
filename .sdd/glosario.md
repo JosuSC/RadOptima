@@ -47,6 +47,8 @@
 | **TTA** | *Test-Time Augmentation*: predecir sobre versiones transformadas de la entrada y deshacer la transformación en la salida |
 | **Calibración** | Una incertidumbre está calibrada si sus intervalos contienen el valor real con la frecuencia prometida |
 | **Cobertura** | Fracción de casos en que el valor real cae dentro del intervalo |
+| **Anchura del intervalo** | Cuántos Gy abarca un intervalo. Entre dos métodos con la misma cobertura es mejor el más estrecho |
+| **Cobertura de referencia** | La que tendría un método perfecto con N predicciones: con pocas queda por debajo de la nominal |
 | **Escalado de `σ`** | Recalibrar multiplicando `σ` por un factor ajustado en validación |
 | **Predicción conformal** | Recalibrar con el cuantil de los residuos normalizados en validación; da cobertura garantizada si los casos son intercambiables |
 | **Intercambiabilidad** | Supuesto de que el orden de los casos no importa, como si fueran del mismo origen; los pacientes lo cumplen mejor que los vóxeles |

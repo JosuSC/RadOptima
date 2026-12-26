@@ -21,10 +21,7 @@ TARGET_PERCENTILES = {"D99": 1, "D95": 5, "D1": 99}
 
 def evaluate_accuracy(sample: PatientSample, prediction: DosePrediction) -> PatientAccuracy:
     """Compara una predicción con la dosis de referencia de su paciente."""
-    if prediction.patient_id != sample.patient_id:
-        raise ValueError(f"La predicción es de {prediction.patient_id}, no de {sample.patient_id}")
-    if sample.dose_gy is None:
-        raise ValueError(f"{sample.patient_id} no tiene dosis de referencia")
+    require_reference(sample, prediction)
     region = sample.possible_dose_mask
     reference = sample.dose_gy.astype(np.float64)
     predicted = prediction.mean_gy.astype(np.float64)
@@ -34,6 +31,14 @@ def evaluate_accuracy(sample: PatientSample, prediction: DosePrediction) -> Pati
         dose_score=float(np.abs(reference - predicted)[region].mean()),
         dvh_errors={name: abs(expected[name] - obtained[name]) for name in expected},
     )
+
+
+def require_reference(sample: PatientSample, prediction: DosePrediction) -> None:
+    """Da un error si la predicción es de otro paciente o no hay dosis con la que compararla."""
+    if prediction.patient_id != sample.patient_id:
+        raise ValueError(f"La predicción es de {prediction.patient_id}, no de {sample.patient_id}")
+    if sample.dose_gy is None:
+        raise ValueError(f"{sample.patient_id} no tiene dosis de referencia")
 
 
 def dvh_metrics(dose_gy: NDArray, sample: PatientSample) -> dict[str, float]:

@@ -3,7 +3,13 @@
 No importa ninguna otra capa del paquete (ver `.sdd/03-contratos.md`).
 """
 
-from radoptima.contracts.metrics import CohortAccuracy, PatientAccuracy
+from radoptima.contracts.metrics import (
+    CohortAccuracy,
+    PatientAccuracy,
+    PatientUncertainty,
+    RejectionCurve,
+    percent,
+)
 from radoptima.contracts.storage import (
     load_prediction,
     load_sample,
@@ -28,8 +34,11 @@ __all__ = [
     "DosePrediction",
     "PatientAccuracy",
     "PatientSample",
+    "PatientUncertainty",
+    "RejectionCurve",
     "load_prediction",
     "load_sample",
+    "percent",
     "save_prediction",
     "save_sample",
 ]
