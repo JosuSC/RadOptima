@@ -5,6 +5,7 @@ defaults:
   - model: unet3d
   - train: default
   - uncertainty: deterministic
+  - predict: default
   - perturbation: default
   - experiment: default
   - _self_

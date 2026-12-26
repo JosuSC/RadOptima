@@ -52,9 +52,9 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
-| pendiente | T-018 | Programar MC Dropout: solo el dropout activo al predecir | T-007, T-014 | Por asignar | [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.1 |
-| pendiente | T-019 | Programar TTA: volteo, rotaciones y traslaciones pequeñas, deshechas en la salida | T-010, T-014 | Por asignar | [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.3 |
-| pendiente | T-020 | Programar la combinación de las redes del ensemble | T-007, T-014 | Por asignar | [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.2 |
+| hecha | T-018 | Programar MC Dropout, con solo el dropout activo al predecir, y el comando `radoptima predict` | T-007, T-014 | Ronald | [SPEC-010](../.sdd/specs/010-metodos-de-incertidumbre.md), [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.1 |
+| hecha | T-019 | Programar TTA: volteo, rotaciones y traslaciones pequeñas, deshechas en la salida | T-010, T-014 | Ronald | [SPEC-010](../.sdd/specs/010-metodos-de-incertidumbre.md), [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.3 |
+| hecha | T-020 | Programar la combinación de las redes del ensemble | T-007, T-014 | Ronald | [SPEC-010](../.sdd/specs/010-metodos-de-incertidumbre.md), [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.2 |
 | pendiente | T-021 | 🖥️ Entrenar las redes del ensemble, todas con el mismo commit y la misma configuración: solo cambia la semilla | T-016; en Kaggle, también T-017 | **Ronald**, y quien entrene en Kaggle | Guía §4.1.2 |
 | hecha | T-022 | Programar las perturbaciones para las pruebas fuera de distribución: ruido en la TC, borrar órganos y desplazar los PTV | T-007 | Ronald | [SPEC-003](../.sdd/specs/003-perturbaciones.md), guía §4.2.3 |
 | pendiente | T-023 | Métricas de calidad de la incertidumbre: Spearman, cobertura, curvas de rechazo y AUROC | T-006, T-007 | Por asignar | [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.2 |

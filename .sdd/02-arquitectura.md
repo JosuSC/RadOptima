@@ -149,14 +149,15 @@ sequenceDiagram
         U->>M: modo evaluación y solo el dropout activo
         loop T pasadas
             U->>M: forward(tensor)
-            U->>U: acumular media y varianza
+            U->>U: pasar a Gy y guardar los vóxeles válidos
         end
+        U->>U: media y desviación de cada vóxel
         U-->>C: DosePrediction (μ, σ)
         C->>C: guardar results/predictions/run_id/patient_id.npz
     end
 ```
 
-- La media y la varianza se acumulan pasada a pasada: nunca hay `T` volúmenes en memoria ni en disco (R-10).
+- De cada pasada solo se conservan los vóxeles de la región válida: con T = 30 son unos 30 MB en el paciente mediano y unos 220 MB en el mayor. A disco solo van `μ` y `σ` (R-10).
 - La función que reactiva el dropout deja la normalización en modo evaluación; un test lo comprueba (guía, §7.2).
 
 ## 7. Formatos en disco
@@ -183,7 +184,7 @@ sequenceDiagram
 
 | Aspecto | Decisión |
 |---|---|
-| Configuración | Hydra con los grupos `dataset/`, `model/`, `train/`, `uncertainty/`, `perturbation/` y `experiment/`, y *multirun* para semillas y barridos. Nada fijo en el código |
+| Configuración | Hydra con los grupos `dataset/`, `model/`, `train/`, `uncertainty/`, `predict/`, `perturbation/` y `experiment/`, y *multirun* para semillas y barridos. Nada fijo en el código |
 | Registro de experimentos | MLflow local: la configuración como parámetros, el commit como etiqueta, métricas globales y por paciente, y artefactos ([ADR-004](09-decisiones.md#adr-004)) |
 | Semillas | `seed_everything` fija las de Python, NumPy y PyTorch al empezar cada ejecución. Las máscaras de MC Dropout y los remuestreos del bagging dependen de la semilla |
 | No determinismo | En GPU se documenta qué operaciones no son deterministas y cuánto varían los resultados |

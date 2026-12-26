@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -16,6 +17,7 @@ from radoptima.data.openkbp import prepare_openkbp
 
 Overrides = Annotated[list[str] | None, typer.Argument(help="Por ejemplo: seed=1")]
 ConfigDir = Annotated[Path, typer.Option(help="Carpeta de configuración")]
+Resume = Annotated[str | None, typer.Option(help="run_id de la ejecución cortada")]
 
 app = typer.Typer(no_args_is_help=True, help="RadOptima: predicción de dosis con incertidumbre.")
 
@@ -74,27 +76,47 @@ def prepare(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")
 
 @app.command()
 def train(
-    overrides: Overrides = None,
-    config_dir: ConfigDir = Path("configs"),
-    resume: Annotated[str | None, typer.Option(help="run_id del entrenamiento cortado")] = None,
+    overrides: Overrides = None, config_dir: ConfigDir = Path("configs"), resume: Resume = None
 ) -> None:
     """Entrena la U-Net. Si se corta, continúa con `--resume <run_id>`."""
     # PyTorch tarda en cargarse y los demás comandos no lo necesitan
     from radoptima.entrypoints.training import resume_training, start_training
 
+    settings, run_id = _launch(overrides, config_dir, resume, start_training, resume_training)
+    typer.echo(f"Entrenamiento terminado: {Path(settings.paths.checkpoints) / run_id}")
+
+
+@app.command()
+def predict(
+    overrides: Overrides = None, config_dir: ConfigDir = Path("configs"), resume: Resume = None
+) -> None:
+    """Predice la dosis y su incertidumbre. Si se corta, continúa con `--resume <run_id>`."""
+    from radoptima.entrypoints.prediction import resume_prediction, start_prediction
+
+    settings, run_id = _launch(overrides, config_dir, resume, start_prediction, resume_prediction)
+    typer.echo(f"Predicciones: {Path(settings.paths.results) / 'predictions' / run_id}")
+
+
+def _launch(
+    overrides: list[str] | None,
+    config_dir: Path,
+    resume: str | None,
+    start_stage: Callable[[DictConfig], str],
+    resume_stage: Callable[[DictConfig, str], str],
+) -> tuple[DictConfig, str]:
+    """Empieza o continúa una etapa, y explica los errores de configuración sin más detalles."""
     _show_progress()
     settings = load_config(config_dir, overrides or [])
     if resume and any(not override.startswith("paths.") for override in overrides or []):
         typer.echo("Al continuar se usa la configuración con la que empezó: quita los cambios")
         raise typer.Exit(1)
     try:
-        run_id = resume_training(settings, resume) if resume else start_training(settings)
+        return settings, resume_stage(settings, resume) if resume else start_stage(settings)
     except KeyboardInterrupt:
         raise typer.Exit(130) from None
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
-    typer.echo(f"Entrenamiento terminado: {Path(settings.paths.checkpoints) / run_id}")
 
 
 def _raw_folder(settings: DictConfig) -> Path:

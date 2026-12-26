@@ -64,4 +64,14 @@ uv run radoptima train --resume <run_id>         # continúa uno cortado
 
 Cada entrenamiento guarda su mejor modelo en `checkpoints/<run_id>/best.pt`.
 
+## Predecir con incertidumbre
+
+```bash
+uv run radoptima predict uncertainty=mc_dropout predict.runs=[<run_id>]
+uv run radoptima predict uncertainty=tta predict.runs=[<run_id>]
+uv run radoptima predict uncertainty=ensemble uncertainty.members=3 predict.runs=[<a>,<b>,<c>]
+```
+
+Las predicciones de validación quedan en `results/predictions/<run_id>/`. El test se rechaza: se reserva para la ejecución final.
+
 El entrenamiento principal lo hace Ronald en su portátil, y las redes del ensemble se pueden repartir en Kaggle ([ADR-012](.sdd/09-decisiones.md#adr-012)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.
