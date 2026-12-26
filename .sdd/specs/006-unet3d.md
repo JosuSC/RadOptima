@@ -56,7 +56,7 @@ C2: la red no limita su salida, que puede ser algo negativa. Al deshacer la norm
 
 | Riesgo | Mitigación |
 |---|---|
-| No cabe en 8 GB con volúmenes de 128³ (R-01) | Se mide en la GPU antes de escribir el entrenamiento; las salidas son menos canales y *gradient checkpointing* |
+| No cabe en 8 GB con volúmenes de 128³ (R-01) | Descartado: entrenar usa 1,5 GB, y con 32 canales base, 3,1 GB ([SPEC-009](009-entrenamiento.md#9-verificación)) |
 | El dropout de canales empeora la exactitud (R-05) | La tasa y el sitio se cambian en la configuración y se eligen en validación |
 
 ## 9. Verificación

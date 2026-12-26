@@ -82,7 +82,15 @@ C4: las transformaciones de TTA son las de `configs/uncertainty/tta.yaml`, y se 
 
 Tests en CPU con redes diminutas, y una prueba con pacientes reales.
 
-El 2026-12-25 se probó el recorrido completo en CPU, con dos redes apenas entrenadas y dos pacientes de validación. Las cifras no son resultados, pero la correlación entre `σ` y error salió positiva en los tres métodos. En MC Dropout, `μ` fue 1 Gy peor que la línea base: si se repite con la red bien entrenada, hay que bajar la tasa de dropout (R-05). Cada predicción ocupa menos de 1 MB.
+El 2026-12-25 se probó el recorrido completo en CPU, con dos redes apenas entrenadas y dos pacientes de validación. Las cifras no son resultados, pero la correlación entre `σ` y error salió positiva en los tres métodos. En MC Dropout, `μ` fue 1 Gy peor que la línea base, algo que hay que vigilar (R-05). Cada predicción ocupa menos de 1 MB.
+
+En la RTX 4060, con una red de 2 épocas y los 40 pacientes de validación, esa diferencia desapareció. Tampoco son resultados, pero dan el costo de cada método:
+
+| Método | Tiempo por paciente | *Dose score* | Spearman `σ`–error por vóxel |
+|---|---|---|---|
+| Determinista | 0,13 s | 5,66 Gy | — |
+| MC Dropout (T = 30) | 2,1 s | 5,67 Gy | 0,36 |
+| TTA (K = 18) | 2,6 s | 5,58 Gy | 0,40 |
 
 ## 10. Referencias
 

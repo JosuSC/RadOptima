@@ -79,6 +79,17 @@ Tests en CPU con redes y pacientes diminutos, y un entrenamiento corto con pacie
 
 El 2026-12-25, en CPU, con la red completa, 8 pacientes de entrenamiento y 4 de validación, el *dose score* de validación bajó de 19,0 a 11,4 Gy en 8 épocas; predecir siempre la dosis mediana da 22,7 Gy. Con dos procesos de carga, el resultado es idéntico al de cargar sin ellos y al de cortar y reanudar.
 
+**En la RTX 4060 Laptop (8 GB)**, con precisión mixta y volúmenes de 128³:
+
+| Canales base | Lote | Paso de entrenamiento | Memoria máxima | Una pasada al predecir |
+|---|---|---|---|---|
+| 16 (el actual) | 1 | 0,14 s | 1,5 GB | 37 ms |
+| 16 | 2 | 0,28 s | 2,9 GB | 37 ms |
+| 24 | 1 | 0,23 s | 2,3 GB | 66 ms |
+| 32 | 1 | 0,28 s | 3,1 GB | 84 ms |
+
+Sin precisión mixta, la red actual tarda el doble (0,28 s) y usa 2,7 GB. Una época con los 200 pacientes y la validación tarda 48 s con dos procesos de carga y 43 s con cuatro: **100 épocas son unos 80 minutos**. Se dejan dos procesos porque el portátil tiene poca memoria libre. Tras solo 2 épocas, el *dose score* de validación fue de 5,66 Gy.
+
 ## 10. Referencias
 
 Guía, §3.2 y §7.3; [C7](../03-contratos.md#c7-runrecord-y-runtracker); [protocolo](../05-metodologia.md#protocolo).
