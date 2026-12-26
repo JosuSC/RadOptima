@@ -18,6 +18,15 @@ funciones tanto de forma aislada como dentro de una figura compuesta.
 
 from __future__ import annotations
 
+__all__ = [
+    "plot_axial_comparison",
+    "plot_axial_dose",
+    "plot_axial_error",
+    "plot_axial_tc_with_contours",
+    "plot_axial_uncertainty",
+    "show",
+]
+
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray

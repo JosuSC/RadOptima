@@ -215,10 +215,18 @@ def test_plot_axial_comparison_full(
     plt.close("all")
 
 
-def test_plot_axial_comparison_no_prediction(synthetic_sample: PatientSample) -> None:
-    """Sin predicción: debe dibujar solo TC + dosis real (2 paneles)."""
-    fig = plot_axial_comparison(synthetic_sample, None, slice_idx=16, axis=2)
-    assert len(fig.axes) == 2
+def test_plot_axial_comparison_only_tc(synthetic_sample: PatientSample) -> None:
+    """Sin predicción ni dosis real: solo TC + contornos (1 panel)."""
+    sample_no_dose = PatientSample(
+        patient_id="test_only_tc",
+        split="validation",
+        ct=synthetic_sample.ct,
+        structures=synthetic_sample.structures,
+        possible_dose_mask=synthetic_sample.possible_dose_mask,
+        voxel_size_mm=synthetic_sample.voxel_size_mm,
+    )
+    fig = plot_axial_comparison(sample_no_dose, None, slice_idx=16, axis=2)
+    assert len(fig.axes) == 1  # Solo TC + contornos
     plt.close("all")
 
 

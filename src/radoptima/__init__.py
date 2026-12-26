@@ -2,4 +2,4 @@
 
 __version__ = "0.1.0"
 
-from radoptima import visualization  # noqa: F401
+from . import visualization  # noqa: F401
