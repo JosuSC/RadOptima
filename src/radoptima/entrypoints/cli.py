@@ -72,6 +72,31 @@ def prepare(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")
     typer.echo(f"Pacientes preparados en {processed}: {dict(dataset.splits)}")
 
 
+@app.command()
+def train(
+    overrides: Overrides = None,
+    config_dir: ConfigDir = Path("configs"),
+    resume: Annotated[str | None, typer.Option(help="run_id del entrenamiento cortado")] = None,
+) -> None:
+    """Entrena la U-Net. Si se corta, continúa con `--resume <run_id>`."""
+    # PyTorch tarda en cargarse y los demás comandos no lo necesitan
+    from radoptima.entrypoints.training import resume_training, start_training
+
+    _show_progress()
+    settings = load_config(config_dir, overrides or [])
+    if resume and any(not override.startswith("paths.") for override in overrides or []):
+        typer.echo("Al continuar se usa la configuración con la que empezó: quita los cambios")
+        raise typer.Exit(1)
+    try:
+        run_id = resume_training(settings, resume) if resume else start_training(settings)
+    except KeyboardInterrupt:
+        raise typer.Exit(130) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from error
+    typer.echo(f"Entrenamiento terminado: {Path(settings.paths.checkpoints) / run_id}")
+
+
 def _raw_folder(settings: DictConfig) -> Path:
     return Path(settings.paths.data) / "raw" / "open-kbp"
 

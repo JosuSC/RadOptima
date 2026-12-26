@@ -11,8 +11,17 @@ from typing import Any, Protocol, runtime_checkable
 class RunTracker(Protocol):
     """Registra una ejecución: configuración, etiquetas, métricas y artefactos."""
 
+    @property
+    def run_id(self) -> str:
+        """Identificador de la ejecución abierta; nombra también sus carpetas."""
+        ...
+
     def start_run(self, config: Mapping[str, Any], tags: Mapping[str, str]) -> None:
         """Abre una ejecución con su configuración y sus etiquetas."""
+        ...
+
+    def resume_run(self, run_id: str, tags: Mapping[str, str]) -> None:
+        """Vuelve a abrir una ejecución cortada, para seguir registrando en ella."""
         ...
 
     def log_metrics(self, metrics: Mapping[str, float], step: int | None = None) -> None:

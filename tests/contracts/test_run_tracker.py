@@ -37,6 +37,27 @@ def test_run_is_stored_with_config_commit_metrics_and_artifacts(tmp_path):
         tracker.log_metrics({"dose_score": 1.0})
 
 
+def test_run_can_be_reopened(tmp_path):
+    first = MlflowRunTracker(tmp_path / "runs", "prueba")
+    first.start_run({"seed": 7}, {"git_commit": "abc"})
+    run_id = first.run_id
+    first.log_metrics({"loss": 2.0}, step=1)
+    first.end_run("KILLED")
+
+    second = MlflowRunTracker(tmp_path / "runs", "prueba")
+    second.resume_run(run_id, {"git_commit_resumed": "def"})
+    assert second.run_id == run_id
+    assert second._client.get_run(run_id).info.status == "RUNNING"
+    second.log_metrics({"loss": 1.0}, step=2)
+    second.end_run("FINISHED")
+
+    run = second._client.get_run(run_id)
+    assert run.info.status == "FINISHED"
+    assert run.data.tags["git_commit"] == "abc"
+    assert run.data.tags["git_commit_resumed"] == "def"
+    assert [m.value for m in second._client.get_metric_history(run_id, "loss")] == [2.0, 1.0]
+
+
 def test_mlflow_telemetry_is_disabled():
     # Se mira la variable y no `is_telemetry_disabled`, que siempre es cierta dentro de pytest.
     from mlflow.environment_variables import MLFLOW_DISABLE_TELEMETRY

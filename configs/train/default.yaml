@@ -1,16 +1,21 @@
-# Entrenamiento de la línea base (guía, §3.2)
+# Entrenamiento de la línea base (guía, §3.2; SPEC-009). Valores iniciales: se ajustan en validación
 loss: l1 # solo dentro de la región válida
 optimizer: adam
 lr: 1.0e-3
 scheduler: cosine
 epochs: null # se fija con la primera corrida (T-016)
 batch_size: 1
-mixed_precision: true
+mixed_precision: true # solo en GPU
 select_by: validation_dose_score
+validate_every: 1 # épocas
+device: auto # la GPU si la hay
+workers: 2 # procesos que cargan y aumentan los datos
+# Aumento de datos (SPEC-007). Cada transformación se aplica con esta probabilidad
 augment:
+  probability: 0.5
   flip_lr: true
-  rotation_deg: null # pequeñas rotaciones; el valor se fija en T-010
-  translation_vox: null
+  rotation_deg: 5 # máximo en cada sentido, en el plano axial
+  translation_vox: 5 # máximo en cada eje
 # Cada miembro de un ensemble es un entrenamiento con su propia semilla (seed=...).
 # En bagging, además, con una muestra con reemplazo de los pacientes de entrenamiento
 bootstrap: false

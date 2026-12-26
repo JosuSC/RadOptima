@@ -46,14 +46,21 @@ class MlflowRunTracker:
 
     def start_run(self, config: Mapping[str, Any], tags: Mapping[str, str]) -> None:
         """Abre una ejecución y guarda la configuración como parámetros y como YAML."""
-        if self._run_id is not None:
-            raise RuntimeError("Ya hay una ejecución abierta")
+        self._require_closed()
         run = self._client.create_run(self._experiment_id, tags=dict(tags))
         self._run_id = run.info.run_id
         for name, value in flatten(config):
             self._client.log_param(self.run_id, name, value)
         text = yaml.safe_dump(dict(config), allow_unicode=True, sort_keys=False)
         self._client.log_text(self.run_id, text, "config.yaml")
+
+    def resume_run(self, run_id: str, tags: Mapping[str, str]) -> None:
+        """Vuelve a abrir una ejecución cortada; conserva lo que ya tenía registrado."""
+        self._require_closed()
+        self._client.update_run(run_id, status="RUNNING")
+        for name, value in tags.items():
+            self._client.set_tag(run_id, name, value)
+        self._run_id = run_id
 
     def log_metrics(self, metrics: Mapping[str, float], step: int | None = None) -> None:
         """Registra métricas."""
@@ -68,3 +75,7 @@ class MlflowRunTracker:
         """Cierra la ejecución (`FINISHED`, `FAILED` o `KILLED`)."""
         self._client.set_terminated(self.run_id, status)
         self._run_id = None
+
+    def _require_closed(self) -> None:
+        if self._run_id is not None:
+            raise RuntimeError("Ya hay una ejecución abierta")

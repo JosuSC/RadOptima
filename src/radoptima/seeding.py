@@ -14,3 +14,8 @@ def seed_everything(seed: int) -> np.random.Generator:
     np.random.seed(seed)
     torch.manual_seed(seed)  # también las de todas las GPU
     return np.random.default_rng(seed)
+
+
+def derive_seed(*parts: int) -> int:
+    """Semilla propia de una parte de la ejecución, como `(semilla, época)`."""
+    return int(np.random.SeedSequence(parts).generate_state(1)[0])

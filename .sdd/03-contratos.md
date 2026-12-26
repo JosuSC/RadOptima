@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.4 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.5 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -116,18 +116,18 @@ La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe
 
 ## C6 Métricas
 
-Funciones puras en `evaluation`. Reciben un `PatientSample` con dosis y una `DosePrediction`, y solo miran la región válida.
+Funciones puras en `evaluation`. Reciben un `PatientSample` con dosis y una `DosePrediction`, y solo miran la región válida, salvo las métricas DVH.
 
 ### Exactitud (por paciente)
 
 | Métrica | Definición |
 |---|---|
 | `dose_score` | Error absoluto medio vóxel a vóxel entre `μ` y la dosis real (Gy) |
-| `dvh_score` | Error absoluto medio en las métricas DVH de abajo (Gy) |
+| `dvh_score` | Error absoluto medio en las métricas DVH de abajo (Gy). En un conjunto de pacientes, la media de todos los errores juntos, no la de sus `dvh_score` |
 | Métricas DVH de los OAR | Dosis media (`<OAR>.mean`) y `D0.1cc` (`<OAR>.D0.1cc`) |
 | Métricas DVH de los PTV | `D99`, `D95` y `D1` (`<PTV>.D99`, …) |
 
-Se usa el código oficial de OpenKBP o una implementación propia comprobada contra él en los tests. Una estructura que falta no se evalúa y no produce un error.
+Las calcula una implementación propia comprobada contra el código oficial de OpenKBP ([SPEC-008](specs/008-metricas-de-exactitud.md)). Las métricas DVH usan la estructura entera, también lo que queda fuera de la región válida, como en el código oficial. Una estructura que falta no se evalúa y no produce un error. Los resultados son `PatientAccuracy` y `CohortAccuracy`, en `contracts`.
 
 ### Calidad de la incertidumbre
 
@@ -159,7 +159,7 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | `cost` | Tiempo de entrenamiento, tiempo de inferencia por paciente y memoria de GPU | Métricas |
 | `environment` | Versiones de Python, PyTorch, CUDA y las librerías clave | Artefacto `environment.txt` |
 
-`RunTracker` (en `radoptima.tracking.protocol`): `start_run(config, tags)`; `log_metrics(metrics, step)`; `log_artifact(path)`; `end_run(status)`. Implementación: `MlflowRunTracker`.
+`RunTracker` (en `radoptima.tracking.protocol`): `run_id`; `start_run(config, tags)`; `resume_run(run_id, tags)`, que continúa una ejecución cortada; `log_metrics(metrics, step)`; `log_artifact(path)`; `end_run(status)`. Implementación: `MlflowRunTracker`.
 
 ## Versionado
 
@@ -177,3 +177,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.2 | 2026-12-25 | C1: `ct_hu` pasa a `ct`. C2: recorte de la TC a [0, 4095] y eje del volteo. C3: 0 fuera de la región válida (T-007, [SPEC-002](specs/002-tipos-compartidos.md)) |
 | v0.3 | 2026-12-25 | C2: `data` entrega el tensor como `ndarray`; PyTorch no se usa fuera de `models`, `training`, `uncertainty` y `seeding` (T-006) |
 | v0.4 | 2026-12-25 | C2: qué valor lleva el mapa de PTV si dos se solapan (T-009), y los valores negativos de la red se ponen a 0 al deshacer la normalización (T-014, [SPEC-006](specs/006-unet3d.md)) |
+| v0.5 | 2026-12-25 | C6: tipos de los resultados, vóxeles de las métricas DVH y *DVH score* de un conjunto (T-013, [SPEC-008](specs/008-metricas-de-exactitud.md)). C7: `run_id` y `resume_run` (T-015, [SPEC-009](specs/009-entrenamiento.md)) |

@@ -49,12 +49,19 @@ El extra elige la variante de PyTorch, y hay que repetirlo cada vez que se ejecu
 
 Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
 
-## Entrenar con GPU
+## Entrenar
 
 Con `uv sync --extra cuda` instalado, esto debe responder `True`:
 
 ```bash
 uv run python -c "import torch; print(torch.cuda.is_available())"
 ```
+
+```bash
+uv run radoptima train train.epochs=100 seed=0   # empieza un entrenamiento
+uv run radoptima train --resume <run_id>         # continúa uno cortado
+```
+
+Cada entrenamiento guarda su mejor modelo en `checkpoints/<run_id>/best.pt`.
 
 El entrenamiento principal lo hace Ronald en su portátil, y las redes del ensemble se pueden repartir en Kaggle ([ADR-012](.sdd/09-decisiones.md#adr-012)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.
