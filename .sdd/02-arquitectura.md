@@ -69,7 +69,7 @@ flowchart LR
 | `train` | Casos preparados de entrenamiento y validación | `checkpoints/<run_id>/` | `training` | Sí |
 | `predict` | Casos preparados y uno o varios checkpoints | `results/predictions/<run_id>/<patient_id>.npz` | `uncertainty` | Sí |
 | `calibrate` | Predicciones de validación (ajuste) y de test (aplicación) | Predicciones recalibradas, con su propio `run_id` | `uncertainty` | No |
-| `evaluate` | Predicciones y dosis reales | `results/metrics/<run_id>/per_patient.parquet` y agregados en MLflow | `evaluation` | No |
+| `evaluate` | Predicciones y dosis reales | `per_patient.csv` y `rejection.csv` en `results/metrics/<run_id>/`, y agregados en MLflow | `evaluation` | No |
 | `report` | Métricas de varias ejecuciones | Tablas y figuras en `results/report/` | `reporting` | No |
 
 - Todas las carpetas de salida están en `.gitignore` ([04-datos.md](04-datos.md#reglas-de-manejo-de-datos)).
@@ -168,7 +168,7 @@ sequenceDiagram
 | Casos preparados | `data/processed/<split>/<patient_id>.npz` | Volúmenes de C1, comprimidos |
 | Modelos | `checkpoints/<run_id>/` | Pesos, estado del optimizador y época, para reanudar |
 | Predicciones | `results/predictions/<run_id>/<patient_id>.npz` | C3: solo los vóxeles de la región válida, en `float32` |
-| Métricas | `results/metrics/<run_id>/` | Tabla por paciente en Parquet y agregados en MLflow |
+| Métricas | `results/metrics/<run_id>/` | Tabla por paciente y curvas de rechazo en CSV, y agregados en MLflow |
 | Informe | `results/report/` | Figuras y tablas |
 
 ## 8. Vista de despliegue
@@ -256,7 +256,7 @@ RadOptima/
 | Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
 | Métricas de OpenKBP | Módulo propio con NumPy, comprobado contra el código oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
 | Cálculo numérico y estadística | NumPy y SciPy (Spearman, Wilcoxon) | Decidido |
-| AUROC | scikit-learn | Instalado (T-006) |
+| AUROC | Fórmula por rangos con SciPy, comprobada contra scikit-learn | En uso (T-023) |
 | Figuras | Matplotlib | Instalado (T-006) |
 | Configuración | Hydra | Decidido ([ADR-004](09-decisiones.md#adr-004)) |
 | Experimentos | MLflow local | Decidido ([ADR-004](09-decisiones.md#adr-004)) |

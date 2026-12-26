@@ -14,6 +14,7 @@ import numpy as np
 import torch
 import yaml
 
+from radoptima.contracts import OARS, PatientSample
 from radoptima.data.tensors import TensorSpec
 from radoptima.tracking.mlflow_tracker import MlflowRunTracker
 
@@ -71,6 +72,15 @@ def prepared_patients(config: Mapping[str, Any], split: str) -> list[Path]:
             "Ejecuta antes radoptima prepare"
         )
     return patients
+
+
+def fits_every_level(sample: PatientSample, config: Mapping[str, Any]) -> bool:
+    """La curva de una perturbación usa los mismos pacientes en todos sus niveles (SPEC-003)."""
+    if config["predict"]["perturbation"] != "drop_oars":
+        return True
+    return sum(name in sample.structures for name in OARS) >= max(
+        config["perturbation"]["drop_oars"]
+    )
 
 
 def choose_device(name: str) -> torch.device:
