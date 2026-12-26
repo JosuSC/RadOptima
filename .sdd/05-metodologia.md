@@ -60,7 +60,7 @@ Alineadas con la Sección 6.2 del estado del arte y con la Fase 4 de la guía. L
 |---|---|
 | Exactitud | *Dose score* y *DVH score* oficiales, y error por estructura |
 | Relación con el error | Spearman entre error e incertidumbre, por vóxel y por paciente; curvas de rechazo y área entre la curva del método y la ideal |
-| Calibración | Cobertura real frente a la nominal (50, 80, 90 y 95 %), antes y después de recalibrar |
+| Calibración | Cobertura real frente a la nominal (50, 80, 90 y 95 %) en todo el cuerpo, en los PTV y en los OAR, y anchura de los intervalos, antes y después de recalibrar |
 | Utilidad para actuar | AUROC de detección de pacientes con error alto; respuesta de `σ` a perturbaciones crecientes |
 | Costo | Tiempo de entrenamiento, tiempo de inferencia por paciente y memoria de GPU |
 

@@ -97,12 +97,21 @@ def predict(
     typer.echo(f"Predicciones: {Path(settings.paths.results) / 'predictions' / run_id}")
 
 
+@app.command()
+def evaluate(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")) -> None:
+    """Mide la exactitud y la incertidumbre de una predicción guardada. No usa la red."""
+    from radoptima.entrypoints.evaluation import start_evaluation
+
+    settings, run_id = _launch(overrides, config_dir, None, start_evaluation)
+    typer.echo(f"Métricas: {Path(settings.paths.results) / 'metrics' / run_id}")
+
+
 def _launch(
     overrides: list[str] | None,
     config_dir: Path,
     resume: str | None,
     start_stage: Callable[[DictConfig], str],
-    resume_stage: Callable[[DictConfig, str], str],
+    resume_stage: Callable[[DictConfig, str], str] | None = None,
 ) -> tuple[DictConfig, str]:
     """Empieza o continúa una etapa, y explica los errores de configuración sin más detalles."""
     _show_progress()

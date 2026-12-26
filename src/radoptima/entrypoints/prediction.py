@@ -11,7 +11,7 @@ from typing import Any
 import torch
 from omegaconf import DictConfig, OmegaConf
 
-from radoptima.contracts import OARS, PatientSample, load_sample, save_prediction
+from radoptima.contracts import PatientSample, load_sample, save_prediction
 from radoptima.data.perturbations import perturb
 from radoptima.entrypoints import runs
 from radoptima.models import load_checkpoint
@@ -81,7 +81,7 @@ def _run(
             if target.is_file():
                 continue
             sample = load_sample(path)
-            if not _fits_every_level(sample, config):
+            if not runs.fits_every_level(sample, config):
                 skipped += 1
                 continue
             start = time.perf_counter()
@@ -196,15 +196,6 @@ def _build_method(
             return Ensemble([Deterministic(network) for network in networks], name)
         case unknown:
             raise ValueError(f"uncertainty.method: «{unknown}» no está programado")
-
-
-def _fits_every_level(sample: PatientSample, config: Mapping[str, Any]) -> bool:
-    """La curva de una perturbación usa los mismos pacientes en todos sus niveles (SPEC-003)."""
-    if config["predict"]["perturbation"] != "drop_oars":
-        return True
-    return sum(name in sample.structures for name in OARS) >= max(
-        config["perturbation"]["drop_oars"]
-    )
 
 
 def _perturbed(sample: PatientSample, config: Mapping[str, Any]) -> PatientSample:

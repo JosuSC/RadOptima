@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.6 (borrador), 2026-12-25.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.7 (borrador), 2026-12-26.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -113,6 +113,8 @@ La salida de cualquier método, con o sin incertidumbre. Es lo único que recibe
 | `SigmaScaling` | Un factor `s` tal que `μ ± z·s·σ` tenga la cobertura nominal en validación | `μ ± z·s·σ` |
 | `Conformal` | Para cada nivel `1 − α`, el cuantil `q` de los residuos normalizados `\|y − μ\| / σ` en validación | `μ ± q·σ` |
 
+**Parámetros:** `calibration` guarda `sigma_scale`, con `σ` ya multiplicada por él, o un cuantil por nivel, como `q_95`, con `σ` sin cambiar. Con cuantiles, el intervalo de cada nivel usa el suyo.
+
 **Garantías**
 - `fit` lanza un error si recibe un paciente que no sea de validación ([P7](00-constitucion.md)).
 - La garantía de cobertura de la predicción conformal supone intercambiabilidad entre pacientes. Vóxel a vóxel es solo una aproximación, porque los vóxeles no son independientes (guía, §7.2).
@@ -136,13 +138,17 @@ Las calcula una implementación propia comprobada contra el código oficial de O
 
 | Métrica | Nivel | Definición |
 |---|---|---|
-| `spearman_voxel` | Paciente y global | Correlación de Spearman entre `σ` y `\|y − μ\|` en los vóxeles válidos |
+| `spearman_voxel` | Paciente | Correlación de Spearman entre `σ` y `\|y − μ\|` en los vóxeles válidos |
 | `spearman_patient` | Conjunto | Correlación entre la puntuación de incertidumbre de cada paciente y su `dose_score` |
-| `coverage@{0.5, 0.8, 0.9, 0.95}` | Paciente y global | Fracción de vóxeles cuya dosis real cae en el intervalo del nivel |
-| Curva de rechazo y `ause` | Vóxel y paciente | Error de lo que queda al descartar los casos más inciertos, frente a la curva ideal (ordenar por el error real); `ause` es el área entre ambas |
+| `coverage_{50, 80, 90, 95}` | Paciente y conjunto | Fracción de vóxeles cuya dosis real cae en el intervalo del nivel, en toda la región válida, en los PTV (`.targets`) y en los OAR (`.oars`) |
+| `interval_width_{50, 80, 90, 95}` | Paciente | Anchura media del intervalo, en Gy y en las mismas zonas |
+| Curva de rechazo y `ause` | Vóxel y paciente | Error de lo que queda al descartar los casos más inciertos, frente a la curva ideal (ordenar por el error real); `ause` es el área entre ambas, dividida entre el error total. `random_ause` es la de descartar al azar |
 | `auroc_high_error` | Conjunto | Capacidad de la puntuación de incertidumbre para separar los pacientes con error alto |
-| Respuesta a perturbaciones | Conjunto | `σ` media frente a la intensidad de cada perturbación, y su correlación de Spearman con la intensidad |
+| Respuesta a perturbaciones | Paciente | Correlación de Spearman entre la `σ` media y la intensidad de la perturbación, y cuánto crece `σ` frente a la entrada sin perturbar |
 
+- **Resumen de un conjunto:** la media de los pacientes, con su intervalo de confianza por *bootstrap*. Nunca se juntan los vóxeles de varios pacientes ([SPEC-011](specs/011-calidad-de-la-incertidumbre.md)); la única excepción es `coverage_<nivel>.pooled`, que pondera por el número de vóxeles.
+- **Cobertura de referencia:** `reference_coverage` da la de un método perfecto con N muestras. Con pocas queda por debajo de la nominal: el 77 % con N = 3 al 95 %.
+- Los resultados de un paciente son un `PatientUncertainty`, con su `RejectionCurve`, en `contracts`.
 - La **puntuación de incertidumbre por paciente** (por ejemplo, la `σ` media dentro del cuerpo o dentro de los PTV y OAR) y la definición de **paciente con error alto** (por ejemplo, el 20 % con peor `dose_score`) se fijan en validación, antes de mirar el test ([D5](09-decisiones.md#d5)).
 - Las pruebas estadísticas están en la [metodología](05-metodologia.md#protocolo).
 
@@ -158,7 +164,7 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | `parent_runs` | Ejecuciones de las que parte (por ejemplo, los checkpoints que usa una predicción) | Etiqueta `parent_runs` |
 | `config` | Configuración completa de Hydra | Parámetros, más `config.yaml` como artefacto |
 | `seed` | Semilla | Parámetro |
-| `per_patient` | Métricas de cada paciente | Tabla `per_patient.parquet` como artefacto; los agregados, como métricas |
+| `per_patient` | Métricas de cada paciente | Tabla `per_patient.csv` como artefacto; los agregados, como métricas |
 | `cost` | Tiempo de entrenamiento, tiempo de inferencia por paciente y memoria de GPU | Métricas |
 | `environment` | Versiones de Python, PyTorch, CUDA y las librerías clave | Artefacto `environment.txt` |
 
@@ -182,3 +188,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.4 | 2026-12-25 | C2: qué valor lleva el mapa de PTV si dos se solapan (T-009), y los valores negativos de la red se ponen a 0 al deshacer la normalización (T-014, [SPEC-006](specs/006-unet3d.md)) |
 | v0.5 | 2026-12-25 | C6: tipos de los resultados, vóxeles de las métricas DVH y *DVH score* de un conjunto (T-013, [SPEC-008](specs/008-metricas-de-exactitud.md)). C7: `run_id` y `resume_run` (T-015, [SPEC-009](specs/009-entrenamiento.md)) |
 | v0.6 | 2026-12-25 | C4: transformaciones de TTA, garantías de `μ` y `σ` y comprobación de los miembros de un ensemble (T-018 a T-020, [SPEC-010](specs/010-metodos-de-incertidumbre.md)) |
+| v0.7 | 2026-12-26 | C5: qué guarda `calibration`. C6: cobertura por zonas, anchura de los intervalos, cobertura de referencia, `ause` normalizada y resumen por pacientes; `coverage@0.95` pasa a `coverage_95`. C7: `per_patient` en CSV (T-023, [SPEC-011](specs/011-calidad-de-la-incertidumbre.md)) |

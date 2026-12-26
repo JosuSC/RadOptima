@@ -74,4 +74,12 @@ uv run radoptima predict uncertainty=ensemble uncertainty.members=3 predict.runs
 
 Las predicciones de validación quedan en `results/predictions/<run_id>/`. El test se rechaza: se reserva para la ejecución final.
 
+## Evaluar
+
+```bash
+uv run radoptima evaluate evaluate.run=<run_id de una predicción>
+```
+
+Mide la exactitud y la calidad de la incertidumbre de una predicción guardada, sin GPU. Deja una fila por paciente en `results/metrics/<run_id>/per_patient.csv` y los agregados en MLflow ([SPEC-011](.sdd/specs/011-calidad-de-la-incertidumbre.md)).
+
 El entrenamiento principal lo hace Ronald en su portátil, y las redes del ensemble se pueden repartir en Kaggle ([ADR-012](.sdd/09-decisiones.md#adr-012)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.

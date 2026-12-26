@@ -7,6 +7,7 @@ defaults:
   - uncertainty: deterministic
   - predict: default
   - perturbation: default
+  - evaluate: default
   - experiment: default
   - _self_
 
