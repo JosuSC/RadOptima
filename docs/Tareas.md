@@ -36,7 +36,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras, y guardarlos con `uv run radoptima prepare` | T-006, T-007, T-008 | Ronald | [SPEC-005](../.sdd/specs/005-cargador.md), guía §2.2 |
 | hecha | T-010 | Tensor de entrada, normalización y aumento de datos (al voltear se intercambian las parótidas) | T-006, T-007 | Ronald | [SPEC-007](../.sdd/specs/007-tensor-de-entrada.md), [C2](../.sdd/03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red), guía §2.2 |
 | pendiente | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Por asignar | Guía §2.2 |
-| en curso | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Alexby9511 | Guía §2.2 y §5.4 |
+| hecha | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Alexby9511 | [SPEC-013](../.sdd/specs/013-figuras-axiales.md), guía §2.2 y §5.4 |
 
 ## Fase 2: línea base (29 de diciembre al 5 de enero)
 
