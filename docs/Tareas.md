@@ -23,7 +23,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-001 | Documentación del proyecto (`.sdd/`), flujo de ramas y plantilla de pull request | — | Josué | [ADR-001](../.sdd/09-decisiones.md#adr-001), [ADR-002](../.sdd/09-decisiones.md#adr-002) |
 | hecha | T-002 | Proteger los datos para que nunca se suban a git | — | Josué | [Reglas de datos](../.sdd/04-datos.md#reglas-de-manejo-de-datos) |
 | hecha | T-003 | Esqueleto del código, con tests, lint y CI | — | Josué y Ronald | [SPEC-001](../.sdd/specs/001-esqueleto.md) |
-| en revisión | T-004 | Especificación del proyecto: revisarla entre todos en el [pull request](https://github.com/JosuSC/RadOptima/pull/5) y fusionarla. **Hasta que esté en `main`, nadie más empieza a programar** | — | Ronald; la revisan todos | [`.sdd/`](../.sdd/README.md) |
+| hecha | T-004 | Especificación del proyecto: revisarla entre todos en el [pull request](https://github.com/JosuSC/RadOptima/pull/5) y fusionarla. **Hasta que esté en `main`, nadie más empieza a programar** | — | Ronald; la revisan todos | [`.sdd/`](../.sdd/README.md) |
 | hecha | T-005 | Decidir los ejes, los métodos, dónde se entrena y el calendario | — | Ronald | [Decisiones](../.sdd/09-decisiones.md) |
 | hecha | T-006 | Añadir PyTorch y las demás librerías (pandas, scikit-learn, Matplotlib). En la CI y en los equipos sin GPU, la versión de CPU | T-004 | Ronald | [Stack](../.sdd/02-arquitectura.md#13-stack), [README](../README.md#puesta-en-marcha) |
 | hecha | T-007 | Tipos de datos compartidos: `PatientSample` y `DosePrediction`, con su guardado en disco, y un paciente sintético para los tests | T-004 | Ronald | [SPEC-002](../.sdd/specs/002-tipos-compartidos.md), [C1](../.sdd/03-contratos.md#c1-patientsample), [C3](../.sdd/03-contratos.md#c3-doseprediction) |
@@ -36,7 +36,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras, y guardarlos con `uv run radoptima prepare` | T-006, T-007, T-008 | Ronald | [SPEC-005](../.sdd/specs/005-cargador.md), guía §2.2 |
 | hecha | T-010 | Tensor de entrada, normalización y aumento de datos (al voltear se intercambian las parótidas) | T-006, T-007 | Ronald | [SPEC-007](../.sdd/specs/007-tensor-de-entrada.md), [C2](../.sdd/03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red), guía §2.2 |
 | pendiente | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Por asignar | Guía §2.2 |
-| pendiente | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Por asignar | Guía §2.2 y §5.4 |
+| hecha | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Alexby9511 | [SPEC-013](../.sdd/specs/013-figuras-axiales.md), guía §2.2 y §5.4 |
 
 ## Fase 2: línea base (29 de diciembre al 5 de enero)
 
@@ -45,7 +45,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-013 | Métricas de exactitud: *dose score*, *DVH score* y error por estructura, comprobadas contra el código oficial | T-006, T-007, T-008 | Ronald | [SPEC-008](../.sdd/specs/008-metricas-de-exactitud.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §3.3 |
 | hecha | T-014 | U-Net 3D con dropout, y guardado y carga de checkpoints | T-006 | Ronald | [SPEC-006](../.sdd/specs/006-unet3d.md), guía §3.1 |
 | hecha | T-015 | Bucle de entrenamiento: pérdida, precisión mixta, reanudación, selección en validación y registro en MLflow | T-010, T-013, T-014 | Ronald | [SPEC-009](../.sdd/specs/009-entrenamiento.md), guía §3.2, [C7](../.sdd/03-contratos.md#c7-runrecord-y-runtracker) |
-| pendiente | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decide si el ensemble tiene 3 o 5 redes ([D4](../.sdd/09-decisiones.md#d4)) | T-009, T-015 | **Ronald** (mejor portátil) | Guía §3.4 |
+| en curso | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decide si el ensemble tiene 3 o 5 redes ([D4](../.sdd/09-decisiones.md#d4)) | T-009, T-015 | **Ronald** (mejor portátil) | Guía §3.4 |
 | hecha | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Alexby9511 | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |
 
 ## Fase 3: incertidumbre (2 al 10 de enero)
