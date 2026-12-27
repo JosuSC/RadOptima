@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Propuesta, 2026-12-25.** Recogida en [ADR-008](09-decisiones.md#adr-008), pendiente de revisión del equipo.
+> **Aceptada el 2026-12-27.** Recogida en [ADR-008](09-decisiones.md#adr-008).
 
 ## 1. Drivers
 
@@ -128,7 +128,7 @@ Consecuencias que importan:
 | `training` | Bucle de entrenamiento, pérdida L1 en la región válida, precisión mixta, reanudación y selección por el *dose score* de validación | C2, C7 | 2 |
 | `uncertainty` | MC Dropout, deep ensemble y TTA; escalado de `σ` y predicción conformal | C3, C4, C5 | 3 |
 | `evaluation` | *Dose score*, *DVH score* y error por estructura; correlación, calibración, curvas de rechazo, AUROC, respuesta a perturbaciones y pruebas estadísticas | C6 | 4 |
-| `reporting` | Tablas y figuras del informe (guía, §5.4 y §5.5) | C6 | 4 |
+| `reporting` | Tablas y figuras del informe (guía, §5.4 y §5.5) | C1, C3, C6 | 4 |
 | `seeding` | Fija las semillas de Python, NumPy y PyTorch, y deriva las de cada parte de una ejecución | — | — |
 | `tracking` | Interfaz `RunTracker` y su implementación en MLflow | C7 | — |
 | `entrypoints` | CLI: un comando por etapa del flujo | — | — |
@@ -177,7 +177,7 @@ sequenceDiagram
 |---|---|---|
 | Portátil de cada integrante (Windows o Linux) | Preparación de datos, tests, evaluación, informe e interfaz de MLflow | Entorno fijado con uv ([ADR-005](09-decisiones.md#adr-005)) |
 | Portátil de Ronald, con GPU ([ADR-012](09-decisiones.md#adr-012)) | Entrenamiento principal y predicciones | Cada checkpoint se copia fuera del portátil, y las predicciones se comparten con el equipo |
-| Cuaderno de Kaggle, opcional | Redes del ensemble | Clona el repositorio, instala el paquete, descarga OpenKBP en la propia sesión y solo llama a la CLI |
+| Cuaderno de Kaggle, opcional | Redes del ensemble | Clona el repositorio en el commit acordado, instala el paquete, descarga OpenKBP en la propia sesión y solo llama a la CLI |
 | GitHub Actions | Lint, `import-linter` y tests | Nunca usa datos reales, solo volúmenes sintéticos |
 
 ## 9. Aspectos transversales
@@ -253,8 +253,8 @@ RadOptima/
 | Lenguaje | Python, de 3.11 a 3.13 | Decidido |
 | Redes neuronales | PyTorch 2.14, la misma versión en todos los equipos: `cuda` (CUDA 13.0) donde se entrena y `cpu` en el resto y en la CI | Decidido ([ADR-010](09-decisiones.md#adr-010)) |
 | Transformaciones 3D | MONAI | Opcional, solo si ahorra tiempo ([ADR-010](09-decisiones.md#adr-010)) |
-| Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
-| Métricas de OpenKBP | Módulo propio con NumPy, comprobado contra el código oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
+| Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Decidido ([ADR-013](09-decisiones.md#adr-013)) |
+| Métricas de OpenKBP | Módulo propio con NumPy, comprobado contra el código oficial | Decidido ([ADR-013](09-decisiones.md#adr-013)) |
 | Cálculo numérico y estadística | NumPy y SciPy (Spearman, Wilcoxon) | Decidido |
 | AUROC | Fórmula por rangos con SciPy, comprobada contra scikit-learn | En uso (T-023) |
 | Figuras | Matplotlib | Instalado (T-006) |
