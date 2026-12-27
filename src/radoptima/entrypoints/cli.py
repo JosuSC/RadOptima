@@ -75,6 +75,44 @@ def prepare(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")
 
 
 @app.command()
+def analyze(
+    overrides: Overrides = None,
+    config_dir: ConfigDir = Path("configs"),
+) -> None:
+    """Analyze prepared patient structures, reference doses, PTV volumes, and dataset patterns."""
+    # 1. Import the analysis API only when this command is invoked.
+    from radoptima.data.analysis import (
+        analyze_samples,
+        load_prepared_samples,
+        save_exploratory_analysis,
+    )
+    from radoptima.reporting.exploratory import generate_exploratory_report
+
+    # 2. Load the composed configuration and all prepared patient files.
+    _show_progress()
+    settings = load_config(config_dir, overrides or [])
+    processed = Path(settings.paths.data) / "processed"
+    samples = load_prepared_samples(processed)
+
+    # 3. Stop clearly when preparation has not been run.
+    if not samples:
+        typer.echo(
+            f"No prepared samples found in {processed}. Run `radoptima prepare` first.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+    # 4. Build the tables and save them under the results directory.
+    output_directory = Path(settings.paths.results) / "exploratory_analysis"
+    analysis = analyze_samples(samples)
+    paths = save_exploratory_analysis(analysis, output_directory)
+    paths.update(generate_exploratory_report(samples, output_directory))
+
+    # 5. Report the generated CSV paths to the user.
+    typer.echo("Exploratory analysis: " + ", ".join(str(path) for path in paths.values()))
+
+
+@app.command()
 def train(
     overrides: Overrides = None, config_dir: ConfigDir = Path("configs"), resume: Resume = None
 ) -> None:

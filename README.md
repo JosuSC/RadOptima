@@ -45,9 +45,17 @@ El extra elige la variante de PyTorch, y hay que repetirlo cada vez que se ejecu
 | Ver la configuración de un experimento | `uv run radoptima config seed=1 uncertainty=mc_dropout` |
 | Descargar OpenKBP (536 MB; si se corta, repetirlo) | `uv run radoptima fetch` |
 | Preparar los pacientes descargados (unos minutos, 280 MB) | `uv run radoptima prepare` |
+| Analizar estructuras, dosis y volúmenes de PTV | `uv run radoptima analyze` |
 | Ver los experimentos registrados | `uvx mlflow@3.19.0 ui --backend-store-uri sqlite:///mlruns/mlflow.db` |
 
 Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
+
+`uv run radoptima analyze` writes the exploratory report to `results/exploratory_analysis/`:
+`tables/` contains CSV summaries and `figures/` contains 22 PNG plots. `report.md` presents every
+plot with a detailed interpretation of what it measures and why it matters. The report includes
+voxel and valid-region distributions, PTV overlap and geometry, missing-structure patterns,
+structure dose metrics, anatomy/dose correlations, spatial presence, split comparisons, extreme
+cases, and separate PTV/OAR DVH plots with percentile dispersion.
 
 ## Entrenar
 
