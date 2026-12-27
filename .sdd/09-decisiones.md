@@ -91,6 +91,22 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** los resultados son comparables con el desafío OpenKBP, pero cubren un solo sitio y una sola técnica, con planes de referencia generados automáticamente. Hay que declararlo como limitación (R-07).
 - **Fecha:** 2026-12-25. **Estado:** aceptada.
 
+### ADR-008
+
+**Arquitectura: paquete modular por etapas, con las predicciones en disco**
+
+- **Contexto:** el flujo es lineal y caro al principio: se entrena una vez, se predice con varios métodos y se evalúa muchas veces. Además, cuatro personas tienen que trabajar en paralelo, cada una en su fase.
+- **Decisión:**
+  - Un paquete `radoptima` con un módulo por responsabilidad (`contracts`, `data`, `models`, `training`, `uncertainty`, `evaluation`, `reporting`, `tracking`, `entrypoints`) y una regla de dependencias por capas que verifica `import-linter` ([02-arquitectura.md](02-arquitectura.md#regla-de-dependencias)).
+  - Las etapas se comunican por disco, y la evaluación solo recibe predicciones guardadas: nunca importa la red.
+  - Usa Hydra, MLflow, uv, la CLI y la CI del esqueleto (T-003).
+- **Alternativas:**
+  - **A. Núcleo hexagonal (puertos y adaptadores).** Pensado para intercambiar datasets y servicios externos; con un solo dataset y ningún servicio externo, es mucha ceremonia sin beneficio.
+  - **B. Solo notebooks.** Arranque rápido, pero poco reproducible y difícil de repartir entre cuatro personas.
+  - **C. Pipeline DVC para todo.** Máxima reproducibilidad, pero aprender DVC en tres semanas no compensa con un solo dataset que se descarga una vez.
+- **Consecuencias:** estructura simple y alineada con las fases de la guía. Cuando se añada PyTorch (T-006), hay que prohibir `torch` en `evaluation` y en `contracts`.
+- **Fecha:** 2026-12-25. **Estado:** aceptada el 2026-12-27.
+
 ### ADR-009
 
 **Ejes de «ir más allá»: calibración y detección de casos problemáticos (resuelve D1)**
@@ -148,24 +164,6 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
   - Todas las redes que se comparan usan el mismo commit y la misma configuración; en el ensemble solo cambia la semilla.
 - **Fecha:** 2026-12-25. **Estado:** aceptada.
 
-## Decisiones propuestas
-
-### ADR-008
-
-**Arquitectura: paquete modular por etapas, con las predicciones en disco**
-
-- **Contexto:** el flujo es lineal y caro al principio: se entrena una vez, se predice con varios métodos y se evalúa muchas veces. Además, cuatro personas tienen que trabajar en paralelo, cada una en su fase.
-- **Decisión:**
-  - Un paquete `radoptima` con un módulo por responsabilidad (`contracts`, `data`, `models`, `training`, `uncertainty`, `evaluation`, `reporting`, `tracking`, `entrypoints`) y una regla de dependencias por capas que verifica `import-linter` ([02-arquitectura.md](02-arquitectura.md#regla-de-dependencias)).
-  - Las etapas se comunican por disco, y la evaluación solo recibe predicciones guardadas: nunca importa la red.
-  - Usa Hydra, MLflow, uv, la CLI y la CI del esqueleto (T-003).
-- **Alternativas:**
-  - **A. Núcleo hexagonal (puertos y adaptadores).** Pensado para intercambiar datasets y servicios externos; con un solo dataset y ningún servicio externo, es mucha ceremonia sin beneficio.
-  - **B. Solo notebooks.** Arranque rápido, pero poco reproducible y difícil de repartir entre cuatro personas.
-  - **C. Pipeline DVC para todo.** Máxima reproducibilidad, pero aprender DVC en tres semanas no compensa con un solo dataset que se descarga una vez.
-- **Consecuencias:** estructura simple y alineada con las fases de la guía. Cuando se añada PyTorch (T-006), hay que prohibir `torch` en `evaluation` y en `contracts`.
-- **Fecha:** 2026-12-25. **Estado:** propuesta. El equipo la revisa en el pull request de T-004.
-
 ### ADR-013
 
 **Cargador y métricas de OpenKBP propios, comprobados contra los oficiales (precisa ADR-007)**
@@ -174,7 +172,7 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Decisión:** leer los CSV con `radoptima.data.openkbp` y calcular las métricas con `radoptima.evaluation.accuracy`, y comprobar que los dos coinciden con el código oficial. La división oficial de ADR-007 no cambia.
 - **Alternativas:** usar el código oficial tal cual: obliga a instalar Keras y otras librerías, o a esquivar sus importaciones, y a pasar cada predicción por un CSV en cada época de validación.
 - **Consecuencias:** menos dependencias y un solo formato en el proyecto. Los resultados siguen siendo comparables con el desafío: los volúmenes de los 340 pacientes son idénticos, vóxel a vóxel ([SPEC-005](specs/005-cargador.md)), y las métricas de los 40 pacientes de validación difieren como mucho en 4·10⁻⁶ Gy ([SPEC-008](specs/008-metricas-de-exactitud.md)).
-- **Fecha:** 2026-12-25. **Estado:** propuesta.
+- **Fecha:** 2026-12-25. **Estado:** aceptada el 2026-12-27.
 
 ## Decisiones pendientes
 
