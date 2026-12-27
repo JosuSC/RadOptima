@@ -1,4 +1,4 @@
-"""Visualización de cortes axiales para pacientes y predicciones (T-012).
+"""Figuras de cortes axiales para pacientes y predicciones (T-012).
 
 Ofrece funciones para dibujar, en un corte axial de un volumen 3D:
 
@@ -8,8 +8,11 @@ Ofrece funciones para dibujar, en un corte axial de un volumen 3D:
 - el error absoluto entre dosis real y predicha,
 - la incertidumbre (desviación estándar σ) de la predicción.
 
-Todos los volúmenes son 3D (``(x, y, z)``). El corte axial se toma sobre el
-último eje (``axis=2``) por defecto, pero es configurable.
+La orientación sigue las convenciones de OpenKBP (C1): el eje izquierda–derecha
+es el segundo (``axis=1``) y la parótida derecha está en los índices menores.
+En el corte axial se dibuja sin transponer y con el origen arriba, de modo que
+la parótida derecha queda a la izquierda de la imagen (convención radiológica)
+y la parte anterior arriba.
 
 Las funciones aceptan un objeto ``matplotlib.axes.Axes`` opcional; si no se
 proporciona, se crea una figura y un eje nuevos. Esto permite reutilizar las
@@ -29,34 +32,103 @@ __all__ = [
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import Colormap
+from matplotlib.lines import Line2D
 from numpy.typing import NDArray
 
-from radoptima.contracts.types import STRUCTURES, DosePrediction, PatientSample
+from radoptima.contracts.types import TARGETS, DosePrediction, PatientSample
 
-# Color de cada estructura para los contornos, en el orden de STRUCTURES.
-# Se repiten los colores si hay más estructuras que colores definidos.
-_STRUCTURE_COLORS = [
-    "#e41a1c",  # PTV70   - rojo
-    "#377eb8",  # PTV63   - azul
-    "#4daf4a",  # PTV56   - verde
-    "#ff7f00",  # Brainstem - naranja
-    "#984ea3",  # SpinalCord - morado
-    "#ffff33",  # RightParotid - amarillo
-    "#a65628",  # LeftParotid - marrón
-    "#f781bf",  # Esophagus - rosa
-    "#999999",  # Larynx - gris
-    "#1b9e77",  # Mandible - verde azulado
-]
+# Mapa y rango por defecto de la dosis: inferno evita que la dosis alta se
+# confunda con el fondo, y el máximo (110 % de 70 Gy) deja margen para que el
+# PTV70 no se sature en blanco.
+DOSE_CMAP = "inferno"
+DOSE_VMAX_GY = 77.0
 
+# Color del fondo fuera de la región válida en los mapas de dosis, error y σ.
+# Es un gris neutro que no coincide ni con el negro ni con el amarillo de inferno.
+_OUTSIDE_COLOR = "#7f7f7f"
 
-_COLOR_MAP = {
-    name: _STRUCTURE_COLORS[i % len(_STRUCTURE_COLORS)] for i, name in enumerate(STRUCTURES)
+# Paleta accesible para daltonismo (Okabe-Ito) para los contornos de estructuras.
+_STRUCTURE_COLORS = {
+    "PTV70": "#0072B2",
+    "PTV63": "#D55E00",
+    "PTV56": "#009E73",
+    "Brainstem": "#CC79A7",
+    "SpinalCord": "#E69F00",
+    "RightParotid": "#56B4E9",
+    "LeftParotid": "#F0E442",
+    "Esophagus": "#000000",
+    "Larynx": "#8C564B",
+    "Mandible": "#7F7F7F",
 }
 
 
 def _color_for(structure_name: str) -> str:
     """Devuelve el color asignado a una estructura."""
-    return _COLOR_MAP[structure_name]
+    return _STRUCTURE_COLORS[structure_name]
+
+
+def _contour_style(structure_name: str, linewidth: float) -> tuple[float, str]:
+    """Grosor y estilo de línea: los PTV son sólidos y más gruesos que los OAR."""
+    if structure_name in TARGETS:
+        return linewidth * 1.8, "-"
+    return linewidth, "--"
+
+
+def _masked_volume(data: NDArray, mask: NDArray) -> NDArray[np.float32]:
+    """Copia ``data`` a float32 con NaN fuera de la máscara."""
+    display = np.asarray(data, dtype=np.float32).copy()
+    display[~np.asarray(mask, dtype=bool)] = np.nan
+    return display
+
+
+def _show_map(
+    ax,
+    data: NDArray,
+    mask: NDArray,
+    *,
+    cmap: str | Colormap,
+    vmin: float | None,
+    vmax: float | None,
+    bad_color: str = _OUTSIDE_COLOR,
+):
+    """Dibuja un corte 2D con fondo distinguible y devuelve el mapa de color."""
+    cmap_obj = plt.get_cmap(cmap).with_extremes(bad=bad_color)
+    display = _masked_volume(data, mask)
+    return ax.imshow(
+        display,
+        origin="upper",
+        cmap=cmap_obj,
+        vmin=vmin,
+        vmax=vmax,
+        aspect="equal",
+    )
+
+
+def _add_colorbar(ax, image, label: str) -> None:
+    """Añade una barra de color con su etiqueta y unidad."""
+    colorbar = ax.figure.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
+    colorbar.set_label(label, fontsize=9)
+    colorbar.ax.tick_params(labelsize=8)
+
+
+def _decorate_panel(ax, title: str) -> None:
+    """Título corto de panel y ejes sin marcas."""
+    ax.set_title(title, fontsize=10)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def _default_slice(sample: PatientSample, axis: int) -> int:
+    """Corte con más área del PTV de mayor dosis presente; si no hay, el central."""
+    for target in TARGETS:
+        mask = sample.structures.get(target)
+        if mask is not None:
+            other_axes = tuple(index for index in range(3) if index != axis)
+            areas = np.asarray(mask).sum(axis=other_axes)
+            if areas.size and areas.max() > 0:
+                return int(np.argmax(areas))
+    return sample.ct.shape[axis] // 2
 
 
 def plot_axial_tc_with_contours(
@@ -91,12 +163,12 @@ def plot_axial_tc_with_contours(
     alpha_contour:
         Opacidad de los contornos (0 = transparente, 1 = opaco).
     linewidth:
-        Grosor de las líneas de contorno.
+        Grosor base de las líneas de contorno.
 
     Devuelve
     -------
     plt.Axes
-        El eje con el dibujo.
+        El eje con el dibujo y la leyenda de estructuras.
     """
     if ax is None:
         _, ax = plt.subplots()
@@ -114,36 +186,48 @@ def plot_axial_tc_with_contours(
             if ct_vmax is None:
                 ct_vmax = float(np.percentile(valid, 99))
 
-    # Fuera de la región válida, mostrar en blanco.
-    ct_display = np.where(mask, ct, np.nan)
-    ax.imshow(
-        ct_display.T,
-        origin="lower",
+    _show_map(
+        ax,
+        ct,
+        mask,
         cmap=cmap,
         vmin=ct_vmin,
         vmax=ct_vmax,
-        aspect="equal",
+        bad_color="white",
     )
 
     # Dibujar contorno de cada estructura presente en este corte.
+    handles: list[Line2D] = []
     for name in sorted(sample.structures):
         structure_mask = _axial_slice(sample.structures[name], slice_idx, axis)
-        if structure_mask.any():
-            color = _color_for(name)
-            ax.contour(
-                structure_mask.T,
-                levels=[0.5],
-                colors=[color],
-                alpha=alpha_contour,
-                linewidths=linewidth,
-            )
+        if not structure_mask.any():
+            continue
+        color = _color_for(name)
+        lw, linestyle = _contour_style(name, linewidth)
+        ax.contour(
+            structure_mask,
+            levels=[0.5],
+            colors=[color],
+            alpha=alpha_contour,
+            linewidths=lw,
+            linestyles=linestyle,
+        )
+        handles.append(Line2D([0], [0], color=color, lw=lw, ls=linestyle, label=name))
 
-    ax.set_title(f"{sample.patient_id} — TC + contornos (corte {slice_idx}, eje {axis})")
-    ax.set_xlabel("x (vóxel)")
-    ax.set_ylabel("y (vóxel)")
-    ax.set_xticks([])
-    ax.set_yticks([])
+    if handles:
+        ax.legend(
+            handles=handles,
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.02),
+            ncol=2,
+            fontsize=6,
+            frameon=False,
+            handlelength=1.8,
+            columnspacing=1.0,
+            borderaxespad=0.0,
+        )
 
+    _decorate_panel(ax, "TC + contornos")
     return ax
 
 
@@ -155,8 +239,9 @@ def plot_axial_dose(
     *,
     axis: int = 2,
     vmin: float = 0.0,
-    vmax: float = 70.0,
-    cmap: str = "hot",
+    vmax: float = DOSE_VMAX_GY,
+    cmap: str | Colormap = DOSE_CMAP,
+    title: str = "Dosis",
 ) -> plt.Axes:
     """Dibuja un volumen de dosis (real o predicha) en un corte axial.
 
@@ -176,6 +261,13 @@ def plot_axial_dose(
         Rango de dosis en Gy para el mapa de color.
     cmap:
         Mapa de color para la dosis.
+    title:
+        Título del panel (por ejemplo, «Dosis real» o «Dosis predicha»).
+
+    Devuelve
+    -------
+    plt.Axes
+        El eje con el dibujo y su barra de color en Gy.
     """
     if ax is None:
         _, ax = plt.subplots()
@@ -183,22 +275,9 @@ def plot_axial_dose(
     dose_slice = _axial_slice(dose, slice_idx, axis)
     mask_slice = _axial_slice(mask, slice_idx, axis)
 
-    dose_display = np.where(mask_slice, dose_slice, np.nan)
-    ax.imshow(
-        dose_display.T,
-        origin="lower",
-        cmap=cmap,
-        vmin=vmin,
-        vmax=vmax,
-        aspect="equal",
-    )
-
-    ax.set_title(f"Dosis (corte {slice_idx}, eje {axis})")
-    ax.set_xlabel("x (vóxel)")
-    ax.set_ylabel("y (vóxel)")
-    ax.set_xticks([])
-    ax.set_yticks([])
-
+    image = _show_map(ax, dose_slice, mask_slice, cmap=cmap, vmin=vmin, vmax=vmax)
+    _add_colorbar(ax, image, "Dosis (Gy)")
+    _decorate_panel(ax, title)
     return ax
 
 
@@ -211,7 +290,7 @@ def plot_axial_error(
     *,
     axis: int = 2,
     vmax: float = 10.0,
-    cmap: str = "Reds",
+    cmap: str | Colormap = "Reds",
 ) -> plt.Axes:
     """Dibuja el error absoluto |real − predicha| en un corte axial.
 
@@ -233,6 +312,11 @@ def plot_axial_error(
         Error máximo en Gy para el mapa de color (se satura por encima).
     cmap:
         Mapa de color para el error.
+
+    Devuelve
+    -------
+    plt.Axes
+        El eje con el dibujo y su barra de color en Gy.
     """
     if ax is None:
         _, ax = plt.subplots()
@@ -242,22 +326,9 @@ def plot_axial_error(
     mask_slice = _axial_slice(mask, slice_idx, axis)
 
     error = np.abs(real_slice - pred_slice)
-    error_display = np.where(mask_slice, error, np.nan)
-    ax.imshow(
-        error_display.T,
-        origin="lower",
-        cmap=cmap,
-        vmin=0.0,
-        vmax=vmax,
-        aspect="equal",
-    )
-
-    ax.set_title(f"Error |real − predicha| (corte {slice_idx}, eje {axis})")
-    ax.set_xlabel("x (vóxel)")
-    ax.set_ylabel("y (vóxel)")
-    ax.set_xticks([])
-    ax.set_yticks([])
-
+    image = _show_map(ax, error, mask_slice, cmap=cmap, vmin=0.0, vmax=vmax)
+    _add_colorbar(ax, image, "Error absoluto (Gy)")
+    _decorate_panel(ax, "Error |real − predicha|")
     return ax
 
 
@@ -269,7 +340,7 @@ def plot_axial_uncertainty(
     *,
     axis: int = 2,
     vmax: float | None = None,
-    cmap: str = "plasma",
+    cmap: str | Colormap = "plasma",
 ) -> plt.Axes:
     """Dibuja la incertidumbre (desviación estándar σ) en un corte axial.
 
@@ -290,6 +361,11 @@ def plot_axial_uncertainty(
         usa el percentil 99 de los vóxeles válidos.
     cmap:
         Mapa de color para la incertidumbre.
+
+    Devuelve
+    -------
+    plt.Axes
+        El eje con el dibujo y su barra de color en Gy.
     """
     if ax is None:
         _, ax = plt.subplots()
@@ -300,23 +376,12 @@ def plot_axial_uncertainty(
     if vmax is None:
         valid = std_slice[mask_slice]
         vmax = float(np.percentile(valid, 99)) if valid.size > 0 else 1.0
+        if vmax <= 0.0:
+            vmax = 1.0
 
-    std_display = np.where(mask_slice, std_slice, np.nan)
-    ax.imshow(
-        std_display.T,
-        origin="lower",
-        cmap=cmap,
-        vmin=0.0,
-        vmax=vmax,
-        aspect="equal",
-    )
-
-    ax.set_title(f"Incertidumbre σ (corte {slice_idx}, eje {axis})")
-    ax.set_xlabel("x (vóxel)")
-    ax.set_ylabel("y (vóxel)")
-    ax.set_xticks([])
-    ax.set_yticks([])
-
+    image = _show_map(ax, std_slice, mask_slice, cmap=cmap, vmin=0.0, vmax=vmax)
+    _add_colorbar(ax, image, "Incertidumbre σ (Gy)")
+    _decorate_panel(ax, "Incertidumbre σ")
     return ax
 
 
@@ -326,7 +391,7 @@ def plot_axial_comparison(
     slice_idx: int | None = None,
     *,
     axis: int = 2,
-    figsize: tuple[float, float] = (15, 3),
+    figsize: tuple[float, float] | None = None,
 ) -> plt.Figure:
     """Dibuja una fila de paneles con TC, contornos, dosis, error e incertidumbre.
 
@@ -338,18 +403,28 @@ def plot_axial_comparison(
         Paciente con TC, estructuras y (opcional) dosis real.
     prediction:
         Predicción con dosis media y (opcional) incertidumbre. Si es ``None``,
-        solo se dibuja la TC con contornos.
+        solo se dibuja la TC con contornos. Debe ser del mismo paciente que
+        ``sample``.
     slice_idx:
-        Índice del corte axial. Si es ``None``, se usa el corte central del eje.
+        Índice del corte axial. Si es ``None``, se usa el corte con más área
+        del PTV de mayor dosis presente, o el central si no hay PTV.
     axis:
         Eje sobre el que se toma el corte.
     figsize:
-        Tamaño de la figura.
+        Tamaño de la figura. Si es ``None``, se escala con el número de paneles.
+
+    Devuelve
+    -------
+    plt.Figure
+        La figura con los paneles.
     """
+    if prediction is not None and prediction.patient_id != sample.patient_id:
+        raise ValueError(
+            f"La predicción es del paciente «{prediction.patient_id}», no de «{sample.patient_id}»"
+        )
+
     if slice_idx is None:
-        shape = sample.ct.shape
-        size = shape[axis]
-        slice_idx = size // 2
+        slice_idx = _default_slice(sample, axis)
 
     # Calcular cuántos paneles se van a dibujar realmente, para no dejar ejes vacíos.
     n_panels = 1  # TC + contornos (siempre)
@@ -362,9 +437,11 @@ def plot_axial_comparison(
     if prediction is not None and prediction.std_gy is not None:
         n_panels += 1  # incertidumbre σ
 
+    if figsize is None:
+        figsize = (3.8 * n_panels, 4.3)
+
     fig, axes = plt.subplots(1, n_panels, figsize=figsize, constrained_layout=True)
-    if n_panels == 1:
-        axes = [axes]
+    axes = [axes] if n_panels == 1 else list(axes)
 
     panel = 0
 
@@ -380,6 +457,7 @@ def plot_axial_comparison(
             slice_idx,
             ax=axes[panel],
             axis=axis,
+            title="Dosis real",
         )
         panel += 1
 
@@ -391,6 +469,7 @@ def plot_axial_comparison(
             slice_idx,
             ax=axes[panel],
             axis=axis,
+            title="Dosis predicha",
         )
         panel += 1
 
@@ -419,7 +498,7 @@ def plot_axial_comparison(
 
     fig.suptitle(
         f"{sample.patient_id} — corte axial {slice_idx} (eje {axis})",
-        fontsize=14,
+        fontsize=13,
     )
 
     return fig
