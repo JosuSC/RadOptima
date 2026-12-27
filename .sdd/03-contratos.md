@@ -6,7 +6,7 @@ Un contrato define **qué** intercambian dos módulos, no **cómo** se implement
 
 | ID | Contrato | Lo produce | Lo usa |
 |---|---|---|---|
-| C1 | `PatientSample` | `data` | `training`, `uncertainty`, `evaluation` |
+| C1 | `PatientSample` | `data` | `training`, `uncertainty`, `evaluation`, `reporting` |
 | C2 | Tensor de entrada y salida de la red | `data` | `models`, `training`, `uncertainty` |
 | C3 | `DosePrediction` | `uncertainty` | `evaluation`, `reporting` |
 | C4 | `UncertaintyMethod` | `uncertainty` | `entrypoints` |
