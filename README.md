@@ -50,12 +50,10 @@ El extra elige la variante de PyTorch, y hay que repetirlo cada vez que se ejecu
 
 Los datos de OpenKBP van en `data/`, los modelos entrenados en `checkpoints/` y los resultados en `results/`. Nada de eso se sube a git (ver [`.sdd/04-datos.md`](.sdd/04-datos.md)).
 
-`uv run radoptima analyze` writes the exploratory report to `results/exploratory_analysis/`:
-`tables/` contains CSV summaries and `figures/` contains 22 PNG plots. `report.md` presents every
-plot with a detailed interpretation of what it measures and why it matters. The report includes
-voxel and valid-region distributions, PTV overlap and geometry, missing-structure patterns,
-structure dose metrics, anatomy/dose correlations, spatial presence, split comparisons, extreme
-cases, and separate PTV/OAR DVH plots with percentile dispersion.
+`uv run radoptima analyze` guarda el informe en `results/exploratory_analysis/`: `tables/` contiene
+los CSV, incluida una fila numérica por paciente, y `figures/` las cinco figuras. Lee los pacientes
+de uno en uno. Cuenta estructuras y volúmenes PTV en los 340 pacientes; resume dosis solo en
+entrenamiento y validación, sin leer la dosis del conjunto de test.
 
 ## Entrenar
 

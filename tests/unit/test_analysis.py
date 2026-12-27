@@ -1,155 +1,112 @@
-"""Tests for exploratory analysis of prepared patient samples."""
+"""Pruebas del análisis exploratorio de pacientes OpenKBP preparados."""
 
-# ==============================================================================
-# IMPORTS
-# ==============================================================================
-
-# Standard-library imports provide filesystem paths for CSV output tests.
 from pathlib import Path
 
-# NumPy and pytest support numeric calculations and test assertions.
 import numpy as np
+import pandas as pd
 import pytest
+from omegaconf import OmegaConf
+from typer.testing import CliRunner
 
-# Project imports expose the exploratory-analysis public API.
+from radoptima.contracts.storage import save_sample
 from radoptima.data.analysis import (
     analyze_samples,
-    load_samples_for_analysis,
-    ptv_volume_table,
+    iter_prepared_samples,
     save_exploratory_analysis,
-    structure_presence_table,
 )
-from radoptima.reporting.exploratory import (
-    generate_exploratory_report,
-    generate_separated_dvh_images,
-)
-
-# ==============================================================================
-# STRUCTURE PRESENCE TESTS
-# ==============================================================================
+from radoptima.entrypoints import cli
+from radoptima.reporting.exploratory import generate_exploratory_report
 
 
-def test_structure_presence_counts_present_and_missing(make_sample):
-    """Verify structure presence and missing counts across splits."""
-    # 1. Create two patients with different presence values.
-    samples = [
-        make_sample(seed=1, split="train", missing=("Larynx",)),
-        make_sample(seed=2, split="validation"),
-    ]
+def test_analysis_reports_structure_counts_ptv_volume_and_omits_test_dose(make_sample):
+    train = make_sample(seed=1, split="train", missing=("Larynx",))
+    validation = make_sample(seed=2, split="validation")
+    test = make_sample(seed=3, split="test")
+    result = analyze_samples([train, validation, test])
 
-    # 2. Build the table and select the Larynx row.
-    table = structure_presence_table(samples)
-    larynx = table.loc[table["structure"] == "Larynx"].iloc[0]
+    larynx = result.structure_presence.query("cohort == 'all' and structure == 'Larynx'").iloc[0]
+    ptv70 = result.ptv_volumes.query("cohort == 'train' and ptv == 'PTV70'").iloc[0]
+    test_dose = result.patient_metrics.query("split == 'test'").iloc[0]
 
-    # 3. Verify combined and per-split counts.
-    assert larynx["present"] == 1
-    assert larynx["missing"] == 1
-    assert larynx["present_percent"] == pytest.approx(50.0)
-    assert larynx["train_present"] == 0
-    assert larynx["validation_present"] == 1
-
-
-# ==============================================================================
-# PTV VOLUME TESTS
-# ==============================================================================
-
-
-def test_ptv_volume_uses_voxel_size_and_omits_missing_ptvs(make_sample):
-    """Verify PTV volumes use voxel size and omit missing structures."""
-    # 1. Create a patient with PTV63 missing.
-    sample = make_sample(seed=1, split="train", missing=("PTV63",))
-
-    # 2. Calculate PTV volume summaries.
-    table = ptv_volume_table([sample])
-    ptv70 = table.loc[(table["ptv"] == "PTV70") & (table["cohort"] == "train")].iloc[0]
-    ptv63 = table.loc[(table["ptv"] == "PTV63") & (table["cohort"] == "train")].iloc[0]
-
-    # 3. Verify PTV70 volume and PTV63 absence.
-    voxel_volume_cc = float(np.prod(sample.voxel_size_mm)) / 1000.0
-    assert ptv70["mean_cc"] == pytest.approx(
-        np.count_nonzero(sample.structures["PTV70"]) * voxel_volume_cc
+    expected_volume = (
+        np.count_nonzero(train.structures["PTV70"]) * np.prod(train.voxel_size_mm) / 1000
     )
-    assert ptv63["patients"] == 0
+    assert (larynx["present"], larynx["missing"], larynx["patients"]) == (2, 1, 3)
+    assert ptv70["median_cc"] == pytest.approx(expected_volume)
+    assert pd.isna(test_dose["dose_mean_gy"])
+    assert pd.isna(test_dose["PTV70_d95_gy"])
+    assert set(result.dose_distribution["cohort"]) == {"train", "validation", "all"}
+    assert set(result.structure_dose["cohort"]) == {"train", "validation", "all"}
 
 
-# ==============================================================================
-# CSV OUTPUT TESTS
-# ==============================================================================
+def test_patient_loader_does_not_read_test_dose(make_sample, tmp_path: Path):
+    sample = make_sample(seed=4, split="test")
+    save_sample(sample, tmp_path / "test" / "pt_4.npz")
+
+    loaded = next(iter_prepared_samples(tmp_path, splits=("test",)))
+
+    assert loaded.dose_gy is None
+    assert loaded.patient_id == sample.patient_id
+    assert np.array_equal(loaded.structures["PTV70"], sample.structures["PTV70"])
 
 
-def test_analysis_writes_three_csv_tables(make_sample, tmp_path: Path):
-    """Verify the analysis writes one CSV file per summary table."""
-    # 1. Build an analysis from one synthetic patient.
-    analysis = analyze_samples([make_sample(seed=1, split="train")])
-
-    # 2. Save all tables to the temporary directory.
-    paths = save_exploratory_analysis(analysis, tmp_path)
-
-    # 3. Verify names and file creation.
-    assert set(paths) == {
-        "structure_presence.csv",
-        "dose_distribution.csv",
-        "ptv_volumes.csv",
-    }
-    assert all(path.is_file() for path in paths.values())
-
-
-# ==============================================================================
-# INPUT VALIDATION TESTS
-# ==============================================================================
-
-
-def test_load_samples_rejects_unknown_split(tmp_path: Path):
-    """Verify unknown split names are rejected before loading data."""
-    # 1. Request an invalid split.
-    # 2. Verify that loading raises a descriptive validation error.
+def test_patient_loader_rejects_unknown_splits(tmp_path: Path):
     with pytest.raises(ValueError, match="Unknown splits"):
-        load_samples_for_analysis(tmp_path, splits=("unknown",))
+        list(iter_prepared_samples(tmp_path, splits=("unknown",)))
 
 
-# ==============================================================================
-# REPORT GENERATION TESTS
-# ==============================================================================
+def test_analysis_saves_tables_and_five_result_figures(make_sample, tmp_path: Path):
+    analysis = analyze_samples(
+        [
+            make_sample(seed=1, split="train"),
+            make_sample(seed=2, split="validation"),
+            make_sample(seed=3, split="test"),
+        ]
+    )
+    table_paths = save_exploratory_analysis(analysis, tmp_path / "tables")
+    report_paths = generate_exploratory_report(analysis, tmp_path)
+
+    assert len(table_paths) == 5
+    assert (tmp_path / "tables" / "patient_metrics.csv").is_file()
+    assert len(list((tmp_path / "figures").glob("*.png"))) == 5
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "no se lee ni se calcula dosis del conjunto de test" in report
+    assert "Babier" in report
+    assert report_paths["report.md"].is_file()
 
 
-def test_exploratory_report_generates_images_and_captions(make_sample, tmp_path: Path):
-    """Verify figures and captioned reports are generated for synthetic data."""
-    # 1. Create one synthetic patient from every official split.
+def test_analyze_command_runs_and_writes_numeric_tables(
+    make_sample,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    from radoptima.data import analysis
+
     samples = [
-        make_sample(seed=1, split="train"),
-        make_sample(seed=2, split="validation"),
-        make_sample(seed=3, split="test"),
+        make_sample(seed=10, split="train"),
+        make_sample(seed=11, split="validation"),
+        make_sample(seed=12, split="test"),
     ]
+    monkeypatch.setattr(analysis, "iter_prepared_samples", lambda _path: iter(samples))
+    monkeypatch.setattr(
+        cli,
+        "load_config",
+        lambda _config_dir, _overrides: OmegaConf.create(
+            {
+                "paths": {
+                    "data": str(tmp_path / "data"),
+                    "results": str(tmp_path / "results"),
+                }
+            }
+        ),
+    )
 
-    # 2. Generate the complete reporting structure.
-    generate_exploratory_report(samples, tmp_path)
+    result = CliRunner().invoke(cli.app, ["analyze"])
 
-    # 3. Verify the Markdown report and 22 figures exist.
-    assert (tmp_path / "report.md").is_file()
-    assert not (tmp_path / "report.html").exists()
-    assert len(list((tmp_path / "figures").glob("*.png"))) == 22
-
-
-# ==============================================================================
-# SEPARATED DVH TESTS
-# ==============================================================================
-
-
-def test_separated_dvh_images_include_ptv_and_oar(make_sample, tmp_path: Path):
-    """Verify standalone PTV and organ-at-risk DVH images are generated."""
-    # 1. Create one patient from each official split.
-    samples = [
-        make_sample(seed=1, split="train"),
-        make_sample(seed=2, split="validation"),
-        make_sample(seed=3, split="test"),
-    ]
-
-    # 2. Generate only the two requested DVH images.
-    paths = generate_separated_dvh_images(samples, tmp_path)
-
-    # 3. Verify both standalone files exist.
-    assert set(paths) == {
-        "ptv_dvh_separated.png",
-        "oar_dvh_separated.png",
-    }
-    assert all(path.is_file() for path in paths.values())
+    output = tmp_path / "results" / "exploratory_analysis"
+    assert result.exit_code == 0, result.output
+    assert (output / "tables" / "patient_metrics.csv").is_file()
+    assert len(list((output / "figures").glob("*.png"))) == 5
+    table = pd.read_csv(output / "tables" / "patient_metrics.csv")
+    assert len(table) == 3
+    assert table.loc[table["split"] == "test", "dose_mean_gy"].isna().all()
