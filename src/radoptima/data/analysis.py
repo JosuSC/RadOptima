@@ -50,9 +50,7 @@ def structure_presence_table(samples: Iterable[PatientSample]) -> pd.DataFrame:
     for structure in STRUCTURES:
         split_counts = {
             split: sum(
-                structure in sample.structures
-                for sample in sample_list
-                if sample.split == split
+                structure in sample.structures for sample in sample_list if sample.split == split
             )
             for split in SPLITS
         }
@@ -133,8 +131,7 @@ def ptv_volume_table(samples: Iterable[PatientSample]) -> pd.DataFrame:
             volumes = [
                 _mask_volume_cc(sample.structures[ptv], sample.voxel_size_mm)
                 for sample in sample_list
-                if (cohort == "all" or sample.split == cohort)
-                and ptv in sample.structures
+                if (cohort == "all" or sample.split == cohort) and ptv in sample.structures
             ]
 
             # 3. Convert the volume list into one summary row.
