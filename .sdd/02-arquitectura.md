@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Propuesta, 2026-12-25.** Recogida en [ADR-008](09-decisiones.md#adr-008), pendiente de revisión del equipo.
+> **Aceptada el 2026-12-27.** Recogida en [ADR-008](09-decisiones.md#adr-008).
 
 ## 1. Drivers
 
@@ -253,8 +253,8 @@ RadOptima/
 | Lenguaje | Python, de 3.11 a 3.13 | Decidido |
 | Redes neuronales | PyTorch 2.14, la misma versión en todos los equipos: `cuda` (CUDA 13.0) donde se entrena y `cpu` en el resto y en la CI | Decidido ([ADR-010](09-decisiones.md#adr-010)) |
 | Transformaciones 3D | MONAI | Opcional, solo si ahorra tiempo ([ADR-010](09-decisiones.md#adr-010)) |
-| Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
-| Métricas de OpenKBP | Módulo propio con NumPy, comprobado contra el código oficial | Propuesto ([ADR-013](09-decisiones.md#adr-013)) |
+| Carga de OpenKBP | Módulo propio con pandas, comprobado contra el oficial | Decidido ([ADR-013](09-decisiones.md#adr-013)) |
+| Métricas de OpenKBP | Módulo propio con NumPy, comprobado contra el código oficial | Decidido ([ADR-013](09-decisiones.md#adr-013)) |
 | Cálculo numérico y estadística | NumPy y SciPy (Spearman, Wilcoxon) | Decidido |
 | AUROC | Fórmula por rangos con SciPy, comprobada contra scikit-learn | En uso (T-023) |
 | Figuras | Matplotlib | Instalado (T-006) |
