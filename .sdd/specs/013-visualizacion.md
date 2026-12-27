@@ -12,7 +12,7 @@
 
 Hace falta ver a los pacientes: dónde está el tumor, qué dosis predice la red, dónde se equivoca y dónde dice que puede equivocarse. La guía pide una función reutilizable (§2.2) y una figura con 2 o 3 pacientes para el informe (§5.4). T-028 depende de esta tarea.
 
-Alex hizo la primera versión en el [pull request de T-012](https://github.com/JosuSC/RadOptima/pull/8). Esta especificación parte de ella y recoge los cambios que pidió la revisión.
+Alex hizo la primera versión en el [pull request de T-012](https://github.com/JosuSC/RadOptima/pull/8). Esta especificación parte de ella y la sustituye: el módulo `reporting/visualization.py` y su especificación siguen en el historial de git.
 
 ## 2. Comportamiento esperado
 
@@ -38,7 +38,7 @@ figure.savefig("pt_201.pdf")
 Cada fila tiene cinco paneles: TC y contornos · dosis real · dosis predicha · error absoluto · incertidumbre (`σ`).
 
 - **Orientación:** la derecha del paciente queda a la izquierda de la imagen y la parte de delante, arriba, como en radiología. Lo indican las marcas D e I.
-- **Tamaño:** se respeta el tamaño real del vóxel, y todos los paneles abarcan los mismos milímetros. Una marca indica 5 cm.
+- **Tamaño:** se respeta el tamaño real del vóxel, y todos los paneles abarcan los mismos milímetros. Una marca indica 5 cm. A la izquierda de cada fila van el paciente y el corte.
 - **Colores:** cada columna usa una sola escala para todos los pacientes, con su barra en Gy. La dosis va de 0 a 80 Gy. El error y `σ` llegan hasta el percentil 99 de lo que se muestra, redondeado. Si algún valor se sale, la barra termina en flecha.
 - **Contornos:** siguen el borde de los vóxeles, sin suavizarlos. Cada PTV tiene su color en la TC; los OAR van en blanco con su nombre. En los mapas solo se marcan el borde de la región válida y el de todos los PTV juntos.
 - **Fuera de la región válida** los mapas no pintan nada: ahí `μ` y `σ` valen 0 por contrato, no porque se hayan predicho.
@@ -82,7 +82,7 @@ Ninguno. Josué aprobó estas cinco decisiones el 2026-12-26:
 - [x] CA-7: `widest_slice` elige el PTV de más dosis que haya, y funciona sin PTV70 y sin ningún PTV.
 - [x] CA-8: funciona con estructuras que faltan, sin dosis, sin predicción y sin `σ`, también si le falta solo a un paciente.
 - [x] CA-9: rechaza los casos de «Errores» con un mensaje claro.
-- [x] CA-10: los nombres de los OAR no se pisan ni se salen del panel.
+- [x] CA-10: los nombres de los OAR no se pisan ni se salen del panel, y el de cada fila y la leyenda caben en su sitio, también en cortes anchos y bajos.
 - [x] CA-11: importar `radoptima` o su CLI no carga matplotlib, y dibujar no deja figuras abiertas en `pyplot`.
 
 ## 6. Plan técnico
@@ -116,11 +116,11 @@ Ninguno. Josué aprobó estas cinco decisiones el 2026-12-26:
 |---|---|
 | Se toma un mapa bonito como prueba de que `σ` es buena | La figura siempre acompaña a las métricas (P10), y T-028 elige a los pacientes con una regla |
 | Se dibujan pacientes de test antes de tiempo ([P7](../00-constitucion.md)) | `predict` no genera predicciones de test sin `predict.final_test=true` |
-| La orientación se confirmó con un solo paciente | C1 fija los ejes para todos, y las marcas D e I permiten verlo en cada figura |
+| Algún paciente tiene otra orientación | Se comprobó en 151 pacientes ([datos](../04-datos.md)), y las marcas D e I permiten verlo en cada figura |
 
 ## 9. Verificación
 
-- Tests unitarios con pacientes sintéticos, que comprueban los datos de cada panel y no solo que se dibuje algo. Para probarlos a ellos se metieron 25 errores a propósito en el código, como girar la imagen o sumar el error en vez de restarlo: los detectan todos.
+- Tests unitarios con pacientes sintéticos, que comprueban los datos de cada panel y no solo que se dibuje algo. Para probarlos a ellos se metieron 29 errores a propósito en el código, como girar la imagen o sumar el error en vez de restarlo: los detectan todos.
 - El paciente sintético de los tests tenía las parótidas separadas en el primer eje, y no en el segundo, como dice C1. Se corrige en `tests/conftest.py`.
 - Revisión visual de `pt_201` en varios cortes. La figura no se sube a git ([P5](../00-constitucion.md)).
 

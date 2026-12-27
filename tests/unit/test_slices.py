@@ -167,6 +167,43 @@ def test_the_marks_fit_in_the_panel_and_the_bar_is_true(make_sample, voxel_mm):
         assert panel.contains(bounds.x1, bounds.y1)
 
 
+@pytest.mark.parametrize("depth_mm", [6.0, 1.0])
+def test_the_name_of_each_row_fits_next_to_its_panel(make_sample, depth_mm):
+    """En los hombros el corte es ancho y bajo, y el nombre de una fila podría pisar el de otra."""
+    sample = make_sample(voxel_size_mm=(depth_mm, 25.0, 2.0))
+    cases = [(sample, predict(sample))] * 2
+    figure = patients_figure(cases, [8, 8])
+    figure.draw_without_rendering()  # hasta entonces matplotlib no coloca estos nombres
+
+    rows = panels(figure, ANATOMY)
+    assert [axes.get_ylabel() for axes in rows] == [f"{sample.patient_id}\ncorte 8"] * 2
+    for axes in rows:
+        panel, name = axes.get_window_extent(), axes.yaxis.label.get_window_extent()
+        assert figure.bbox.x0 <= name.x0 and name.x1 <= panel.x0
+        assert panel.y0 <= name.y0 and name.y1 <= panel.y1
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_the_legend_fits_under_the_first_panel(make_sample, complete):
+    sample = make_sample(
+        structures={
+            "PTV70": box(slice(6, 8), slice(6, 8)),
+            "PTV63": box(slice(4, 6), slice(6, 8)),
+            "PTV56": box(slice(8, 10), slice(6, 8)),
+        }
+    )
+    sample = sample if complete else replace(sample, dose_gy=None)
+    figure = patients_figure([(sample, predict(sample) if complete else None)], [8])
+
+    figure.draw_without_rendering()
+
+    (legend,), panel = figure.legends, figure.axes[0].get_window_extent()
+    names = legend.get_window_extent()
+    assert len(legend.get_texts()) == 3
+    assert figure.bbox.y0 <= names.y0 and names.y1 <= panel.y0
+    assert figure.bbox.x0 <= names.x0 and names.x1 <= panel.x1
+
+
 def test_the_names_of_the_organs_fit_in_the_panel(make_sample):
     """Junto al borde del cuerpo no hay sitio hacia fuera: se escriben hacia dentro."""
     sample = make_sample(

@@ -53,10 +53,12 @@ CT_WINDOW = (840, 1240)
 
 MARGIN_MM = 12.0
 SCALE_BAR_MM = 50.0
+# Alto mínimo de un panel respecto a su ancho: por debajo, los textos no caben
+FLATTEST_PANEL = 0.25
 
 # Medidas de la figura, en pulgadas: ocupa el ancho de una página A4 con márgenes
 WIDTH, LARGEST_PANEL = 7.2, 2.0
-LEFT, RIGHT, TOP, BOTTOM, GAP = 0.2, 0.03, 0.2, 0.42, 0.05
+LEFT, RIGHT, TOP, BOTTOM, GAP = 0.46, 0.03, 0.2, 0.42, 0.05
 GREY = "#666666"
 SMALL, NORMAL, TITLE = 4.8, 6.0, 7.0
 
@@ -154,16 +156,23 @@ def patients_figure(
         raise ValueError(f"hay {len(slices)} cortes para {len(cases)} pacientes")
 
     boxes = [_region_box(sample, index) for sample, index in zip(samples, slices, strict=True)]
-    window_mm = (
-        max(right - left for left, right, _, _ in boxes) + 2 * MARGIN_MM,
-        max(back - front for _, _, front, back in boxes) + 2 * MARGIN_MM,
-    )
+    width = max(right - left for left, right, _, _ in boxes) + 2 * MARGIN_MM
+    height = max(back - front for _, _, front, back in boxes) + 2 * MARGIN_MM
+    window_mm = (width, max(height, FLATTEST_PANEL * width))
     columns = _columns(cases, slices)
     figure, grid = _layout(len(cases), 1 + len(columns), window_mm)
 
     for row, (sample, index) in enumerate(zip(samples, slices, strict=True)):
         draw_anatomy(grid[row, 0], sample, index, window_mm)
-        grid[row, 0].set_ylabel(f"{sample.patient_id} · corte {index}", fontsize=6.5, labelpad=2)
+        # En horizontal: en vertical no cabe cuando el corte es ancho y bajo, como en los hombros
+        grid[row, 0].set_ylabel(
+            f"{sample.patient_id}\ncorte {index}",
+            fontsize=NORMAL,
+            rotation="horizontal",
+            ha="right",
+            va="center",
+            labelpad=2,
+        )
     grid[0, 0].set_title("TC y contornos", fontsize=TITLE, pad=3)
     _add_legend(figure, samples, slices)
 
