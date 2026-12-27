@@ -177,7 +177,7 @@ sequenceDiagram
 |---|---|---|
 | Portátil de cada integrante (Windows o Linux) | Preparación de datos, tests, evaluación, informe e interfaz de MLflow | Entorno fijado con uv ([ADR-005](09-decisiones.md#adr-005)) |
 | Portátil de Ronald, con GPU ([ADR-012](09-decisiones.md#adr-012)) | Entrenamiento principal y predicciones | Cada checkpoint se copia fuera del portátil, y las predicciones se comparten con el equipo |
-| Cuaderno de Kaggle, opcional | Redes del ensemble | Clona el repositorio, instala el paquete, descarga OpenKBP en la propia sesión y solo llama a la CLI |
+| Cuaderno de Kaggle, opcional | Redes del ensemble | Clona el repositorio en el commit acordado, instala el paquete, descarga OpenKBP en la propia sesión y solo llama a la CLI |
 | GitHub Actions | Lint, `import-linter` y tests | Nunca usa datos reales, solo volúmenes sintéticos |
 
 ## 9. Aspectos transversales

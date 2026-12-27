@@ -46,7 +46,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-014 | U-Net 3D con dropout, y guardado y carga de checkpoints | T-006 | Ronald | [SPEC-006](../.sdd/specs/006-unet3d.md), guía §3.1 |
 | hecha | T-015 | Bucle de entrenamiento: pérdida, precisión mixta, reanudación, selección en validación y registro en MLflow | T-010, T-013, T-014 | Ronald | [SPEC-009](../.sdd/specs/009-entrenamiento.md), guía §3.2, [C7](../.sdd/03-contratos.md#c7-runrecord-y-runtracker) |
 | en curso | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decide si el ensemble tiene 3 o 5 redes ([D4](../.sdd/09-decisiones.md#d4)) | T-009, T-015 | **Ronald** (mejor portátil) | Guía §3.4 |
-| pendiente | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Por asignar | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |
+| hecha | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Alexby9511 | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |
 
 ## Fase 3: incertidumbre (2 al 10 de enero)
 
