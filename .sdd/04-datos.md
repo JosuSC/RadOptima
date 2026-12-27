@@ -39,7 +39,37 @@ No hace falta la matriz de influencia ni ningún motor de dosis: el proyecto no 
 - **Los PTV casi no se solapan:** solo comparten 2 vóxeles en `pt_117` y 1 en `pt_272`. PTV70 está siempre; a 148 pacientes les falta PTV63 y a otros 33, PTV63 y PTV56.
 - **Faltan estructuras.** No todos los pacientes tienen todos los órganos. El canal del que falta va en cero (C2), el código de métricas no debe fallar y los pacientes con estructuras faltantes sirven como casos raros naturales en las pruebas fuera de distribución (guía, §4.2.3).
 - **Un solo sitio y una sola técnica:** cabeza y cuello con IMRT. La generalización a otros sitios queda fuera de alcance.
-- **El análisis exploratorio** (T-011) cuenta cuántos pacientes tienen cada estructura y describe la dosis y el volumen de los PTV. Sus resultados se añaden aquí.
+- **El análisis exploratorio** (T-011) cuenta estructuras y volúmenes PTV en los 340 pacientes; la dosis de referencia se describe solo en entrenamiento y validación. Ver [SPEC-013](specs/013-analisis-exploratorio.md).
+
+### Resultados T-011
+
+Ejecución local de `uv run radoptima analyze` con la configuración predeterminada (`configs/config.yaml` y `configs/dataset/openkbp.yaml`) y los 340 pacientes preparados (200 train, 40 validation, 100 test), el 2026-12-27. El análisis es determinista y no usa semilla; la dosis del test no se leyó. Los volúmenes son medianas en cm³ y usan el tamaño de vóxel de cada paciente.
+
+| Estructura | Presentes / 340 |
+|---|---:|
+| PTV70 | 340 |
+| PTV63 | 159 |
+| PTV56 | 307 |
+| Brainstem | 306 |
+| SpinalCord | 314 |
+| RightParotid | 331 |
+| LeftParotid | 329 |
+| Esophagus | 141 |
+| Larynx | 175 |
+| Mandible | 236 |
+
+| PTV | Train (n; mediana) | Validation (n; mediana) | Test (n; mediana) | Total (n; mediana) |
+|---|---:|---:|---:|---:|
+| PTV70 | 200; 291.15 | 40; 290.22 | 100; 291.75 | 340; 291.15 |
+| PTV63 | 91; 134.26 | 26; 111.80 | 42; 107.03 | 159; 130.60 |
+| PTV56 | 178; 225.69 | 38; 268.53 | 91; 214.09 | 307; 224.85 |
+
+| Dosis de referencia por paciente | Train (n; mediana Gy) | Validation (n; mediana Gy) |
+|---|---:|---:|
+| Media en la región válida | 200; 24.42 | 40; 24.50 |
+| Máximo en la región válida | 200; 74.32 | 40; 74.71 |
+
+El informe completo y sus tablas reproducibles se generan en `results/exploratory_analysis/`, fuera de git (regla 1). Los histogramas usan intervalos compartidos entre splits y porcentajes de pacientes.
 
 ## Descartados como base
 
