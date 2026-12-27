@@ -10,18 +10,19 @@ import pytest
 from radoptima.contracts import PatientSample
 from radoptima.tracking.mlflow_tracker import MlflowRunTracker
 
-# Centro y radio de cada estructura, como fracción del lado del volumen. Los PTV no se solapan
+# Centro y radio de cada estructura, como fracción del lado del volumen. Como en C1, el primer eje
+# va de delante a atrás y el segundo, de derecha a izquierda. Los PTV no se solapan
 SPHERES = {
-    "PTV70": ((0.50, 0.40, 0.50), 0.14),
-    "PTV63": ((0.50, 0.40, 0.75), 0.10),
-    "PTV56": ((0.50, 0.40, 0.25), 0.10),
-    "Brainstem": ((0.50, 0.65, 0.80), 0.08),
-    "SpinalCord": ((0.50, 0.70, 0.45), 0.08),
-    "RightParotid": ((0.25, 0.50, 0.65), 0.08),
-    "LeftParotid": ((0.75, 0.50, 0.65), 0.08),
-    "Esophagus": ((0.50, 0.60, 0.20), 0.08),
-    "Larynx": ((0.50, 0.25, 0.35), 0.08),
-    "Mandible": ((0.50, 0.20, 0.65), 0.08),
+    "PTV70": ((0.40, 0.50, 0.50), 0.14),
+    "PTV63": ((0.40, 0.50, 0.75), 0.10),
+    "PTV56": ((0.40, 0.50, 0.25), 0.10),
+    "Brainstem": ((0.65, 0.50, 0.80), 0.08),
+    "SpinalCord": ((0.70, 0.50, 0.45), 0.08),
+    "RightParotid": ((0.50, 0.25, 0.65), 0.08),
+    "LeftParotid": ((0.50, 0.75, 0.65), 0.08),
+    "Esophagus": ((0.60, 0.50, 0.20), 0.08),
+    "Larynx": ((0.25, 0.50, 0.35), 0.08),
+    "Mandible": ((0.20, 0.50, 0.65), 0.08),
 }
 
 

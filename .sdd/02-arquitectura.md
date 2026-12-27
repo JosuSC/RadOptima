@@ -128,7 +128,7 @@ Consecuencias que importan:
 | `training` | Bucle de entrenamiento, pérdida L1 en la región válida, precisión mixta, reanudación y selección por el *dose score* de validación | C2, C7 | 2 |
 | `uncertainty` | MC Dropout, deep ensemble y TTA; escalado de `σ` y predicción conformal | C3, C4, C5 | 3 |
 | `evaluation` | *Dose score*, *DVH score* y error por estructura; correlación, calibración, curvas de rechazo, AUROC, respuesta a perturbaciones y pruebas estadísticas | C6 | 4 |
-| `reporting` | Tablas y figuras del informe (guía, §5.4 y §5.5) | C6 | 4 |
+| `reporting` | Cortes axiales de un paciente, y tablas y figuras del informe (guía, §2.2, §5.4 y §5.5) | C1, C3, C6 | 1 y 4 |
 | `seeding` | Fija las semillas de Python, NumPy y PyTorch, y deriva las de cada parte de una ejecución | — | — |
 | `tracking` | Interfaz `RunTracker` y su implementación en MLflow | C7 | — |
 | `entrypoints` | CLI: un comando por etapa del flujo | — | — |
