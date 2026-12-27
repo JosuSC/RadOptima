@@ -31,9 +31,9 @@ def save_sample(sample: PatientSample, path: Path) -> None:
     _write(path, arrays, details)
 
 
-def load_sample(path: Path) -> PatientSample:
-    """Lee un paciente guardado con `save_sample`."""
-    arrays, details = _read(path)
+def load_sample(path: Path, *, include_dose: bool = True) -> PatientSample:
+    """Lee un paciente y permite omitir la dosis cuando no debe evaluarse."""
+    arrays, details = _read(path, include_dose=include_dose)
     return PatientSample(
         patient_id=details["patient_id"],
         split=details["split"],
@@ -97,7 +97,12 @@ def _write(path: Path, arrays: dict[str, NDArray], details: dict[str, object]) -
         temporary.unlink(missing_ok=True)
 
 
-def _read(path: Path) -> tuple[dict[str, NDArray], dict]:
+def _read(path: Path, *, include_dose: bool = True) -> tuple[dict[str, NDArray], dict]:
     with np.load(path, allow_pickle=False) as file:
-        arrays = {name: file[name] for name in file.files}
-    return arrays, json.loads(str(arrays.pop("details")))
+        arrays = {
+            name: file[name]
+            for name in file.files
+            if name != "details" and (include_dose or name != "dose_gy")
+        }
+        details = json.loads(str(file["details"]))
+    return arrays, details
