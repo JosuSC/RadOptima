@@ -76,3 +76,9 @@ def mlruns(tmp_path, _mlflow_database) -> Path:
     folder.mkdir()
     shutil.copy(_mlflow_database, folder)
     return folder
+
+
+@pytest.fixture
+def without_figures(monkeypatch) -> None:
+    """Informes sin guardar las figuras, que tardan segundos: para los tests que no las miran."""
+    monkeypatch.setattr("radoptima.reporting.report._save", lambda *_: None)

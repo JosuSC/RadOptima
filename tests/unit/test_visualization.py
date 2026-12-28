@@ -27,9 +27,9 @@ from numpy.typing import NDArray
 
 from radoptima.contracts import DosePrediction, PatientSample
 from radoptima.reporting.visualization import (
-    _STRUCTURE_COLORS,
     DOSE_CMAP,
     DOSE_VMAX_GY,
+    STRUCTURE_COLORS,
     plot_axial_comparison,
     plot_axial_dose,
     plot_axial_error,
@@ -289,9 +289,9 @@ def test_tc_rejects_invalid_axis_or_slice_without_creating_figure(
 
 def test_structure_palette_is_distinct_and_has_contrast() -> None:
     """Los colores son únicos y legibles sobre blanco."""
-    colors = list(_STRUCTURE_COLORS.values())
+    colors = list(STRUCTURE_COLORS.values())
     assert len(colors) == len(set(colors))
-    for name, color in _STRUCTURE_COLORS.items():
+    for name, color in STRUCTURE_COLORS.items():
         assert _contrast_on_white(color) >= 4.4, f"{name} ({color})"
 
 
@@ -961,12 +961,24 @@ def test_patients_texts_fit_in_the_figure(depth_mm: float) -> None:
     assert legend.get_window_extent().y1 <= panels[-1].get_window_extent().y0
 
 
+def test_patients_can_name_each_row() -> None:
+    first, second = _make_sample((20, 24, 7)), _other_patient()
+    fig = plot_axial_patients([(first, None), (second, None)], [2, 4], ["típico", "difícil"])
+
+    assert [row[0].get_ylabel() for row in _patient_rows(fig)] == [
+        "típico\npt_test\ncorte 2",
+        "difícil\npt_otro\ncorte 4",
+    ]
+
+
 def test_patients_rejects_wrong_input_without_creating_figure() -> None:
     first, second = _make_sample((20, 24, 7)), _other_patient()
     with pytest.raises(ValueError, match="ningún paciente"):
         plot_axial_patients([])
     with pytest.raises(ValueError, match="1 cortes para 2 pacientes"):
         plot_axial_patients([(first, None), (second, None)], [3])
+    with pytest.raises(ValueError, match="1 nombres para 2 pacientes"):
+        plot_axial_patients([(first, None), (second, None)], names=["típico"])
     with pytest.raises(ValueError, match="no de «pt_otro»"):
         plot_axial_patients([(first, None), (second, _make_prediction(first))])
     with pytest.raises(ValueError, match="fuera de rango"):

@@ -31,6 +31,7 @@ figura compuesta, como hace ``plot_axial_patients`` con varios pacientes.
 from __future__ import annotations
 
 __all__ = [
+    "STRUCTURE_COLORS",
     "STRUCTURE_LABELS",
     "plot_axial_comparison",
     "plot_axial_dose",
@@ -70,7 +71,7 @@ _OUTSIDE_COLOR = "#7f7f7f"
 # Paleta accesible para daltonismo, derivada de Okabe-Ito y oscurecida para que
 # cada color tenga contraste suficiente sobre fondo blanco (≥ 4,4:1) y no se
 # confunda con el gris de la TC. Los contornos llevan además un halo blanco.
-_STRUCTURE_COLORS = {
+STRUCTURE_COLORS = {
     "PTV70": "#003F7D",
     "PTV63": "#A3261B",
     "PTV56": "#006E52",
@@ -121,7 +122,7 @@ _FLATTEST_PANEL = 0.3
 
 def _color_for(structure_name: str) -> str:
     """Devuelve el color asignado a una estructura."""
-    return _STRUCTURE_COLORS[structure_name]
+    return STRUCTURE_COLORS[structure_name]
 
 
 def _contour_style(structure_name: str, linewidth: float) -> tuple[float, str]:
@@ -823,6 +824,7 @@ def plot_axial_comparison(
 def plot_axial_patients(
     cases: Sequence[tuple[PatientSample, DosePrediction | None]],
     slices: Sequence[int] | None = None,
+    names: Sequence[str] | None = None,
 ) -> Figure:
     """Dibuja una fila por paciente con los paneles de ``plot_axial_comparison`` (guía, §5.4).
 
@@ -835,6 +837,8 @@ def plot_axial_patients(
         Pacientes con su predicción, o con ``None`` si no la hay.
     slices:
         Corte axial de cada paciente. Si es ``None``, el de ``plot_axial_comparison``.
+    names:
+        Texto que encabeza el nombre de cada fila, por ejemplo «difícil».
 
     Devuelve
     -------
@@ -853,6 +857,8 @@ def plot_axial_patients(
     slices = [None] * len(cases) if slices is None else list(slices)
     if len(slices) != len(cases):
         raise ValueError(f"Hay {len(slices)} cortes para {len(cases)} pacientes")
+    if names is not None and len(names) != len(cases):
+        raise ValueError(f"Hay {len(names)} nombres para {len(cases)} pacientes")
     slices = [_checked_case(*case, index, 2) for case, index in zip(cases, slices, strict=True)]
 
     available = [_available_panels(*case) for case in cases]
@@ -894,9 +900,10 @@ def plot_axial_patients(
             else:
                 ax.text(0.5, 0.5, "no disponible", transform=ax.transAxes, ha="center", va="center")
             _decorate_panel(ax, _PANELS[panel] if row == 0 else "")
-        axes[row, 0].set_ylabel(
-            f"{sample.patient_id}\ncorte {index}", rotation="horizontal", ha="right", va="center"
-        )
+        name = f"{sample.patient_id}\ncorte {index}"
+        if names is not None:
+            name = f"{names[row]}\n{name}"
+        axes[row, 0].set_ylabel(name, rotation="horizontal", ha="right", va="center")
 
     for col in range(1, len(panels)):
         images = [image for ax in axes[:, col] for image in ax.images]

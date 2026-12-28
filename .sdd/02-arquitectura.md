@@ -71,8 +71,8 @@ flowchart LR
 | `train` | Casos preparados de entrenamiento y validación | `checkpoints/<run_id>/` | `training` | Sí |
 | `predict` | Casos preparados y uno o varios checkpoints | `results/predictions/<run_id>/<patient_id>.npz` | `uncertainty` | Sí |
 | `calibrate` | Predicciones de validación (ajuste) y de test (aplicación) | Predicciones recalibradas, con su propio `run_id` | `uncertainty` | No |
-| `evaluate` | Predicciones y dosis reales | `per_patient.csv` y `rejection.csv` en `results/metrics/<run_id>/`, y agregados en MLflow | `evaluation` | No |
-| `report` | Métricas de varias ejecuciones | Tablas y figuras en `results/report/` | `reporting` | No |
+| `evaluate` | Predicciones y dosis reales | `per_patient.csv`, `rejection.csv` y `reliability.csv` en `results/metrics/<run_id>/`, y agregados en MLflow | `evaluation` | No |
+| `report` | Métricas de varias evaluaciones, costos de MLflow y, para los cortes y las curvas DVH, los volúmenes de tres pacientes | `report.md`, tablas y figuras en `results/report/<partición>_<fecha y hora>/` | `reporting` | No |
 
 - Todas las carpetas de salida están en `.gitignore` ([04-datos.md](04-datos.md#reglas-de-manejo-de-datos)).
 - Cada salida guarda el `run_id` que la produjo, y MLflow guarda la configuración, el commit y la semilla de ese `run_id` (C7).

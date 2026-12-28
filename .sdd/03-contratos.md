@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.9 (borrador), 2026-12-27.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.10 (borrador), 2026-12-27.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -148,12 +148,14 @@ Las calcula una implementación propia comprobada contra el código oficial de O
 | `coverage_{50, 80, 90, 95}` | Paciente y conjunto | Fracción de vóxeles cuya dosis real cae en el intervalo del nivel, en toda la región válida, en los PTV (`.targets`) y en los OAR (`.oars`) |
 | `interval_width_{50, 80, 90, 95}` | Paciente | Anchura media del intervalo, en Gy y en las mismas zonas |
 | Curva de rechazo y `ause` | Vóxel y paciente | Error de lo que queda al descartar los casos más inciertos, frente a la curva ideal (ordenar por el error real); `ause` es el área entre ambas, dividida entre el error total. `random_ause` es la de descartar al azar |
+| Curva por grupos de `σ` | Vóxel | `σ` y error medios de los vóxeles de un paciente, ordenados por `σ` y repartidos en 20 grupos iguales. Con una `σ` ideal, el error de cada grupo es `σ·√(2/π)` |
 | `auroc_high_error` | Conjunto | Capacidad de la puntuación de incertidumbre para separar los pacientes con error alto |
 | Respuesta a perturbaciones | Paciente | Correlación de Spearman entre la `σ` media y la intensidad de la perturbación, y cuánto crece `σ` frente a la entrada sin perturbar |
 
 - **Resumen de un conjunto:** la media de los pacientes, con su intervalo de confianza por *bootstrap*. Nunca se juntan los vóxeles de varios pacientes ([SPEC-011](specs/011-calidad-de-la-incertidumbre.md)); la única excepción es `coverage_<nivel>.pooled`, que pondera por el número de vóxeles.
 - **Cobertura de referencia:** `reference_coverage` da la de un método perfecto con N muestras. Con pocas queda por debajo de la nominal: el 77 % con N = 3 al 95 %.
-- Los resultados de un paciente son un `PatientUncertainty`, con su `RejectionCurve`, en `contracts`.
+- Los resultados de un paciente son un `PatientUncertainty`, con su `RejectionCurve` y su `ReliabilityCurve`, en `contracts`.
+- **En disco:** `evaluate` deja en `results/metrics/<run_id>/` `per_patient.csv` y, si hay incertidumbre y la entrada no está perturbada, `rejection.csv` y `reliability.csv`. Con esas tablas se rehacen los agregados sin leer los volúmenes; las usa el informe ([SPEC-015](specs/015-tablas-y-figuras-del-informe.md)).
 - La **puntuación de incertidumbre por paciente** (por ejemplo, la `σ` media dentro del cuerpo o dentro de los PTV y OAR) y la definición de **paciente con error alto** (por ejemplo, el 20 % con peor `dose_score`) se fijan en validación, antes de mirar el test ([D5](09-decisiones.md#d5)).
 - Las pruebas estadísticas están en la [metodología](05-metodologia.md#protocolo).
 
@@ -196,3 +198,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.7 | 2026-12-26 | C5: qué guarda `calibration`. C6: cobertura por zonas, anchura de los intervalos, cobertura de referencia, `ause` normalizada y resumen por pacientes; `coverage@0.95` pasa a `coverage_95`. C7: `per_patient` en CSV (T-023, [SPEC-011](specs/011-calidad-de-la-incertidumbre.md)) |
 | v0.8 | 2026-12-26 | C5: margen `sigma_offset`, nivel con el que se ajusta `s`, corrección del cuantil por número de pacientes, entradas que `fit` rechaza y región válida en `transform` (T-024, [SPEC-012](specs/012-recalibracion.md)) |
 | v0.9 | 2026-12-27 | C1: `load_sample` puede omitir la dosis con `include_dose=False` (T-011, [SPEC-014](specs/014-analisis-exploratorio.md)) |
+| v0.10 | 2026-12-27 | C6: curva del error por grupos de `σ`, y tablas que deja `evaluate`, con la columna `n_samples` (T-028, [SPEC-015](specs/015-tablas-y-figuras-del-informe.md)) |

@@ -57,7 +57,7 @@ def test_evaluation_leaves_a_table_the_curves_and_a_record(predicted, run, outpu
     accuracy = evaluate_accuracy(sample, prediction)
     quality = evaluate_uncertainty(sample, prediction, [0.5, 0.8, 0.9, 0.95])
     row = table.loc["pt_3"]
-    assert row["method"] == "mc_dropout"
+    assert (row["method"], row["n_samples"]) == ("mc_dropout", 30)
     assert row["dose_score"] == accuracy.dose_score  # el CSV no pierde decimales
     assert row["dvh_score"] == accuracy.dvh_score
     assert row["dvh/PTV70.D95"] == accuracy.dvh_errors["PTV70.D95"]
@@ -68,6 +68,12 @@ def test_evaluation_leaves_a_table_the_curves_and_a_record(predicted, run, outpu
     third = curves[curves["patient_id"] == "pt_3"]
     np.testing.assert_array_equal(third["error"], quality.rejection.error)
     assert len(curves) == N_PATIENTS * len(quality.rejection.fractions)
+
+    groups = pd.read_csv(folder / "reliability.csv")
+    assert list(groups.columns) == ["patient_id", "group", "std", "error"]
+    third = groups[groups["patient_id"] == "pt_3"]
+    np.testing.assert_array_equal(third["std"], quality.reliability.std)
+    np.testing.assert_array_equal(third["error"], quality.reliability.error)
 
     assert record.info.status == "FINISHED"
     assert record.data.tags["stage"] == "evaluate"
@@ -97,12 +103,13 @@ def test_perturbed_input_only_measures_the_uncertainty(predicted, run, outputs):
     result = run()
     assert result.exit_code == 0, result.output
     folder, table, record = outputs()
-    expected = ["method", "calibration", "perturbation", "level"]
+    expected = ["method", "n_samples", "calibration", "perturbation", "level"]
     expected += ["score.body", "score.structures"]
     assert list(table.columns) == expected
     assert set(table["perturbation"]) == {"ct_noise"}
     assert set(table["level"]) == {100}
     assert not (folder / "rejection.csv").exists()
+    assert not (folder / "reliability.csv").exists()
     assert record.data.metrics["score.body"] == pytest.approx(table["score.body"].mean())
 
 

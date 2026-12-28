@@ -9,6 +9,8 @@ from typing import Any
 import yaml
 from mlflow.tracking import MlflowClient
 
+DATABASE = "mlflow.db"
+
 
 def flatten(config: Mapping[str, Any], prefix: str = "") -> Iterator[tuple[str, Any]]:
     """Aplana una configuración anidada: `{"a": {"b": 1}}` pasa a `("a.b", 1)`."""
@@ -26,7 +28,7 @@ class MlflowRunTracker:
     def __init__(self, directory: Path, experiment: str) -> None:
         self._directory = directory.resolve()
         self._directory.mkdir(parents=True, exist_ok=True)
-        self._client = MlflowClient(f"sqlite:///{(self._directory / 'mlflow.db').as_posix()}")
+        self._client = MlflowClient(_address(self._directory))
         found = self._client.get_experiment_by_name(experiment)
         self._experiment_id = (
             found.experiment_id
@@ -79,3 +81,20 @@ class MlflowRunTracker:
     def _require_closed(self) -> None:
         if self._run_id is not None:
             raise RuntimeError("Ya hay una ejecución abierta")
+
+
+class MlflowReader:
+    """Lee las métricas de un registro que ya existe, sin escribir en él."""
+
+    def __init__(self, directory: Path) -> None:
+        if not (directory / DATABASE).is_file():  # MLflow crearía uno vacío
+            raise ValueError(f"No hay ningún registro de MLflow en {directory}")
+        self._client = MlflowClient(_address(directory.resolve()))
+
+    def history(self, run_id: str, name: str) -> list[float]:
+        """Todos los valores de una métrica; ninguno si este registro no tiene la ejecución."""
+        return [metric.value for metric in self._client.get_metric_history(run_id, name)]
+
+
+def _address(directory: Path) -> str:
+    return f"sqlite:///{(directory / DATABASE).as_posix()}"

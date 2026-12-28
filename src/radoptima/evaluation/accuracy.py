@@ -61,6 +61,14 @@ def dvh_metrics(dose_gy: NDArray, sample: PatientSample) -> dict[str, float]:
     return metrics
 
 
+def dvh_curve(dose_gy: NDArray, mask: NDArray[np.bool_], doses: NDArray) -> NDArray[np.float64]:
+    """Curva DVH: porcentaje del volumen de la estructura que recibe al menos cada dosis."""
+    values = np.sort(dose_gy[mask])
+    if values.size == 0:
+        raise ValueError("La estructura no tiene vóxeles")
+    return 100 * (1 - np.searchsorted(values, doses, side="left") / values.size)
+
+
 def summarize_accuracy(patients: Sequence[PatientAccuracy]) -> CohortAccuracy:
     """Resume un conjunto. El *DVH score* oficial promedia los errores de todos juntos."""
     if not patients:

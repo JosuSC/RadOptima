@@ -8,6 +8,7 @@ from radoptima.contracts.metrics import (
     PatientAccuracy,
     PatientUncertainty,
     RejectionCurve,
+    ReliabilityCurve,
     percent,
 )
 from radoptima.contracts.storage import (
@@ -36,6 +37,7 @@ __all__ = [
     "PatientSample",
     "PatientUncertainty",
     "RejectionCurve",
+    "ReliabilityCurve",
     "load_prediction",
     "load_sample",
     "percent",

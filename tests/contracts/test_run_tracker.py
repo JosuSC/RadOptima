@@ -2,7 +2,7 @@
 
 import pytest
 
-from radoptima.tracking.mlflow_tracker import MlflowRunTracker, flatten
+from radoptima.tracking.mlflow_tracker import MlflowReader, MlflowRunTracker, flatten
 from radoptima.tracking.protocol import RunTracker
 
 
@@ -63,3 +63,23 @@ def test_mlflow_telemetry_is_disabled():
     from mlflow.environment_variables import MLFLOW_DISABLE_TELEMETRY
 
     assert MLFLOW_DISABLE_TELEMETRY.get()
+
+
+def test_reader_gives_every_value_of_a_metric(mlruns):
+    tracker = MlflowRunTracker(mlruns, "prueba")
+    tracker.start_run({}, {})
+    run_id = tracker.run_id
+    for epoch, seconds in enumerate((30.0, 20.0, 25.0), start=1):
+        tracker.log_metrics({"epoch_seconds": seconds}, step=epoch)
+    tracker.end_run("FINISHED")
+
+    reader = MlflowReader(mlruns)
+    assert reader.history(run_id, "epoch_seconds") == [30.0, 20.0, 25.0]
+    assert reader.history(run_id, "gpu_memory_gb") == []
+    assert reader.history("0" * 32, "epoch_seconds") == []
+
+
+def test_reader_does_not_create_a_record(tmp_path):
+    with pytest.raises(ValueError, match="No hay ningún registro"):
+        MlflowReader(tmp_path)
+    assert not list(tmp_path.iterdir())

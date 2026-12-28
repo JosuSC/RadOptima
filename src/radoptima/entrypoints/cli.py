@@ -144,6 +144,15 @@ def evaluate(overrides: Overrides = None, config_dir: ConfigDir = Path("configs"
     typer.echo(f"Métricas: {Path(settings.paths.results) / 'metrics' / run_id}")
 
 
+@app.command()
+def report(overrides: Overrides = None, config_dir: ConfigDir = Path("configs")) -> None:
+    """Reúne las evaluaciones guardadas en las tablas y figuras del informe."""
+    from radoptima.entrypoints.report import start_report
+
+    settings, name = _launch(overrides, config_dir, None, start_report)
+    typer.echo(f"Informe: {Path(settings.paths.results) / 'report' / name / 'report.md'}")
+
+
 def _launch(
     overrides: list[str] | None,
     config_dir: Path,
