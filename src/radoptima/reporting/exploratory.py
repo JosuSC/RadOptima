@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 import matplotlib
@@ -15,9 +14,12 @@ from matplotlib import pyplot as plt
 
 from radoptima.contracts.types import SPLITS, STRUCTURES, TARGETS
 from radoptima.data.analysis import ExploratoryAnalysis
+from radoptima.reporting.visualization import STRUCTURE_LABELS
 
-logger = logging.getLogger(__name__)
-COLORS = ("#315A7D", "#C65D38", "#6A994E")
+# Un color por partición. Se distinguen también con daltonismo
+COLORS = ("#2a78d6", "#eb6834", "#4a3aa7")
+SPLIT_LABELS = {"train": "Entrenamiento", "validation": "Validación", "test": "Test"}
+METRIC_LABELS = {"mean": "Media", "max": "Máxima"}
 
 
 def generate_exploratory_report(
@@ -37,12 +39,6 @@ def generate_exploratory_report(
         ("04_dose_distributions.png", _plot_dose_distributions),
         ("05_structure_dose.png", _plot_structure_dose),
     )
-    expected_figures = {filename for filename, _plot in figure_functions}
-    for path in figures_directory.glob("[0-9][0-9]_*.png"):
-        if path.name not in expected_figures:
-            path.unlink()
-    for filename in ("structure_presence.csv", "dose_distribution.csv", "ptv_volumes.csv"):
-        (output_directory / filename).unlink(missing_ok=True)
 
     figures: dict[str, Path] = {}
     for filename, plot in figure_functions:
@@ -68,9 +64,9 @@ def _plot_structure_presence(analysis: ExploratoryAnalysis, path: Path) -> None:
             values,
             height=0.21,
             color=COLORS[split_index],
-            label=f"{split.title()} (n={int(rows['patients'].iloc[0])})",
+            label=f"{SPLIT_LABELS[split]} (n={int(rows['patients'].iloc[0])})",
         )
-    axis.set_yticks(y, STRUCTURES)
+    axis.set_yticks(y, [STRUCTURE_LABELS[name] for name in STRUCTURES])
     axis.invert_yaxis()
     axis.set_xlim(0, 100)
     axis.set_xlabel("Pacientes con estructura (%)")
@@ -162,15 +158,16 @@ def _plot_structure_dose(analysis: ExploratoryAnalysis, path: Path) -> None:
                     fmt="o",
                     capsize=3,
                     color=COLORS[split_index],
-                    label=split.title() if structure_index == 0 else None,
+                    label=SPLIT_LABELS[split] if structure_index == 0 else None,
                 )
-        axis.set_yticks(range(len(structures)), structures)
+        axis.set_yticks(range(len(structures)), [STRUCTURE_LABELS[name] for name in structures])
         axis.invert_yaxis()
         axis.set_xlabel("Dosis (Gy), mediana y percentiles 10–90")
         axis.set_title(title)
         axis.grid(axis="x", linestyle="--", alpha=0.2)
-    axes[0].legend()
-    fig.suptitle("Métricas de dosis por estructura: solo train y validation", fontsize=14)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncols=2)
+    fig.suptitle("Métricas de dosis por estructura: solo entrenamiento y validación", fontsize=14)
     _save_figure(fig, path)
 
 
@@ -188,12 +185,54 @@ def _percentage_histograms(
         axis.stairs(
             100 * counts / values.size,
             edges,
-            fill=True,
-            alpha=0.3,
+            linewidth=2,
             color=COLORS[split_index],
-            label=f"{split.title()} (n={values.size})",
+            label=f"{SPLIT_LABELS[split]} (n={values.size})",
         )
     axis.legend(fontsize=8)
+
+
+def _findings(analysis: ExploratoryAnalysis) -> list[str]:
+    """Conclusiones que se leen en las tablas. Describen los datos: no prueban diferencias."""
+    presence = analysis.structure_presence.pivot(
+        index="structure", columns="cohort", values="present_percent"
+    ).loc[list(STRUCTURES)]
+    findings = []
+    rare = presence.index[presence["all"] < 50]
+    if len(rare):
+        names = ", ".join(
+            f"{STRUCTURE_LABELS[name]} ({presence['all'][name]:.0f} %)" for name in rare
+        )
+        findings.append(
+            f"Estructuras que tiene menos de la mitad de los pacientes: {names}. Sus métricas se "
+            "calculan con menos casos."
+        )
+
+    patients = analysis.patient_metrics["split"].value_counts()
+    splits = [split for split in SPLITS if split in patients.index]
+    changes = presence[splits].max(axis=1) - presence[splits].min(axis=1)
+    if changes.max() > 0:
+        name = changes.idxmax()
+        percents = [
+            f"{presence[split][name]:.0f} % en {SPLIT_LABELS[split].lower()}" for split in splits
+        ]
+        smallest = min(splits, key=patients.get)
+        findings.append(
+            f"{STRUCTURE_LABELS[name]} es la estructura cuya presencia más cambia entre "
+            f"particiones: {', '.join(percents[:-1])} y {percents[-1]}. Con solo "
+            f"{patients[smallest]} pacientes en {SPLIT_LABELS[smallest].lower()}, puede ser "
+            "casualidad."
+        )
+
+    volumes = analysis.ptv_volumes.query("cohort == 'all' and patients > 0")
+    ranges = [
+        f"{row.ptv} va de {row.min_cc:.1f} a {row.max_cc:.1f} cm³" for row in volumes.itertuples()
+    ]
+    if ranges:
+        findings.append(
+            f"El tamaño de los PTV varía mucho de un paciente a otro: {'; '.join(ranges)}."
+        )
+    return findings
 
 
 def _write_markdown_report(
@@ -210,7 +249,7 @@ def _write_markdown_report(
         "",
         "| Partición | Pacientes |",
         "|---|---:|",
-        *[f"| {split} | {int(split_counts[split])} |" for split in SPLITS],
+        *[f"| {SPLIT_LABELS[split]} | {int(split_counts[split])} |" for split in SPLITS],
         "",
         "Se cuentan estructuras y volúmenes PTV en todos los pacientes. Las dosis de referencia "
         "y métricas por estructura se resumen exclusivamente para entrenamiento y validación; "
@@ -218,6 +257,10 @@ def _write_markdown_report(
         "",
         "Los histogramas comparables comparten intervalos y muestran el porcentaje de pacientes "
         "de cada partición, no recuentos. Los volúmenes usan el tamaño de vóxel individual.",
+        "",
+        "## Qué muestran los datos",
+        "",
+        *[f"- {finding}" for finding in _findings(analysis)],
         "",
         "## Resultados",
         "",
@@ -230,7 +273,7 @@ def _write_markdown_report(
     for structure in STRUCTURES:
         row = all_presence.loc[structure]
         lines.append(
-            f"| {structure} | {int(row['present'])} | {int(row['missing'])} | "
+            f"| {STRUCTURE_LABELS[structure]} | {int(row['present'])} | {int(row['missing'])} | "
             f"{row['present_percent']:.1f}% |"
         )
 
@@ -245,7 +288,7 @@ def _write_markdown_report(
     )
     for row in analysis.ptv_volumes.query("cohort != 'all'").itertuples(index=False):
         median = f"{row.median_cc:.2f}" if pd.notna(row.median_cc) else "—"
-        lines.append(f"| {row.ptv} | {row.cohort} | {row.patients} | {median} |")
+        lines.append(f"| {row.ptv} | {SPLIT_LABELS[row.cohort]} | {row.patients} | {median} |")
 
     lines.extend(
         [
@@ -258,21 +301,22 @@ def _write_markdown_report(
     )
     for row in analysis.dose_distribution.query("cohort != 'all'").itertuples(index=False):
         median = f"{row.median_gy:.2f}" if pd.notna(row.median_gy) else "—"
-        lines.append(f"| {row.metric} | {row.cohort} | {row.patients} | {median} |")
+        metric, split = METRIC_LABELS[row.metric], SPLIT_LABELS[row.cohort]
+        lines.append(f"| {metric} | {split} | {row.patients} | {median} |")
 
     lines.extend(["", "## Figuras", ""])
     captions = {
         "01_structure_presence.png": (
-            "Porcentaje de pacientes con cada estructura en cada split; los recuentos por split "
-            "se incluyen en `structure_presence.csv`."
+            "Porcentaje de pacientes con cada estructura en cada partición; los recuentos "
+            "están en `structure_presence.csv`."
         ),
         "02_ptv_volumes.png": (
             "Distribuciones de volumen de los tres PTV. Cada panel usa intervalos comunes entre "
-            "splits y normaliza al porcentaje de pacientes con ese PTV."
+            "particiones y normaliza al porcentaje de pacientes con ese PTV."
         ),
         "03_missing_structures.png": (
             "Porcentaje de pacientes según número de estructuras ausentes, con intervalos enteros "
-            "compartidos entre splits."
+            "compartidos entre particiones."
         ),
         "04_dose_distributions.png": (
             "Distribuciones por paciente de la dosis media y máxima dentro de la región válida; "

@@ -17,6 +17,7 @@ from radoptima.evaluation.uncertainty_quality import (
     perturbation_response,
     reference_coverage,
     rejection_curve,
+    reliability_curve,
     spearman,
     summarize_uncertainty,
     uncertainty_scores,
@@ -90,6 +91,41 @@ def test_ause_does_not_depend_on_the_size_of_the_error():
     uncertainty, error = generator.exponential(size=(2, 300))
     curve, scaled = rejection_curve(uncertainty, error), rejection_curve(uncertainty, 7 * error)
     assert scaled.ause == pytest.approx(curve.ause)
+
+
+def test_reliability_curve_matches_a_case_solved_by_hand():
+    curve = reliability_curve([4, 1, 3, 2], [5, 1, 3, 1], groups=2)
+
+    np.testing.assert_allclose(curve.std, [1.5, 3.5])
+    np.testing.assert_allclose(curve.error, [1, 4])
+
+
+def test_ties_are_shared_between_the_groups():
+    """Sin repartirlos, el error de cada grupo dependería del orden de los vóxeles."""
+    curve = reliability_curve([1, 1, 1, 1, 7, 7], [0, 2, 4, 6, 10, 20], groups=3)
+
+    np.testing.assert_allclose(curve.std, [1, 1, 7])
+    np.testing.assert_allclose(curve.error, [3, 3, 15])
+
+
+@pytest.mark.parametrize("size", [7, 1000])
+def test_the_groups_average_the_total_error(size):
+    generator = np.random.default_rng(0)
+    std, error = generator.gamma(2, 1, size), generator.gamma(2, 1, size)
+    curve = reliability_curve(std, error)
+
+    assert curve.std.size == curve.error.size == 20
+    assert curve.std.mean() == pytest.approx(std.mean())
+    assert curve.error.mean() == pytest.approx(error.mean())
+    assert np.all(np.diff(curve.std) >= -1e-12)
+
+
+def test_with_a_perfect_sigma_the_error_of_a_group_is_80_percent_of_it():
+    generator = np.random.default_rng(0)
+    std = generator.uniform(1, 5, 200_000)
+    curve = reliability_curve(std, np.abs(std * generator.standard_normal(std.size)))
+
+    np.testing.assert_allclose(curve.error / curve.std, np.sqrt(2 / np.pi), rtol=0.03)
 
 
 def test_ties_give_the_average_of_every_order():

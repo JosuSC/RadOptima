@@ -60,6 +60,14 @@ class RejectionCurve:
 
 
 @dataclass(frozen=True, eq=False)
+class ReliabilityCurve:
+    """`σ` y error medios de los casos, repartidos en grupos iguales de menor a mayor `σ`."""
+
+    std: NDArray[np.float64]
+    error: NDArray[np.float64]
+
+
+@dataclass(frozen=True, eq=False)
 class PatientUncertainty:
     """Calidad de la incertidumbre de una predicción.
 
@@ -75,6 +83,7 @@ class PatientUncertainty:
     coverage: Mapping[str, Mapping[float, float]]
     interval_width: Mapping[str, Mapping[float, float]]
     rejection: RejectionCurve
+    reliability: ReliabilityCurve
 
     @property
     def metrics(self) -> dict[str, float]:

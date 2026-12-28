@@ -49,6 +49,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     f["fetch: clonar OpenKBP en una revisión fija"] --> p["prepare: CSV a PatientSample (C1)"]
+    p --> x["analyze: análisis exploratorio"]
     p --> t["train: U-Net 3D"]
     t --> ck[("checkpoints/")]
     ck --> pr["predict: método de incertidumbre (C4)"]
@@ -66,11 +67,12 @@ flowchart LR
 |---|---|---|---|---|
 | `fetch` | Repositorio oficial de OpenKBP | `data/raw/open-kbp/` y la revisión descargada | `data` | No |
 | `prepare` | `data/raw/open-kbp/` | `data/processed/<split>/<patient_id>.npz` | `data` | No |
+| `analyze` | `data/processed/` | Tablas, figuras e informe en `results/exploratory_analysis/` | `data` y `reporting` | No |
 | `train` | Casos preparados de entrenamiento y validación | `checkpoints/<run_id>/` | `training` | Sí |
 | `predict` | Casos preparados y uno o varios checkpoints | `results/predictions/<run_id>/<patient_id>.npz` | `uncertainty` | Sí |
 | `calibrate` | Predicciones de validación (ajuste) y de test (aplicación) | Predicciones recalibradas, con su propio `run_id` | `uncertainty` | No |
-| `evaluate` | Predicciones y dosis reales | `per_patient.csv` y `rejection.csv` en `results/metrics/<run_id>/`, y agregados en MLflow | `evaluation` | No |
-| `report` | Métricas de varias ejecuciones | Tablas y figuras en `results/report/` | `reporting` | No |
+| `evaluate` | Predicciones y dosis reales | `per_patient.csv`, `rejection.csv` y `reliability.csv` en `results/metrics/<run_id>/`, y agregados en MLflow | `evaluation` | No |
+| `report` | Métricas de varias evaluaciones, costos de MLflow y, para los cortes y las curvas DVH, los volúmenes de tres pacientes | `report.md`, tablas y figuras en `results/report/<partición>_<fecha y hora>/` | `reporting` | No |
 
 - Todas las carpetas de salida están en `.gitignore` ([04-datos.md](04-datos.md#reglas-de-manejo-de-datos)).
 - Cada salida guarda el `run_id` que la produjo, y MLflow guarda la configuración, el commit y la semilla de ese `run_id` (C7).
@@ -128,7 +130,7 @@ Consecuencias que importan:
 | `training` | Bucle de entrenamiento, pérdida L1 en la región válida, precisión mixta, reanudación y selección por el *dose score* de validación | C2, C7 | 2 |
 | `uncertainty` | MC Dropout, deep ensemble y TTA; escalado de `σ` y predicción conformal | C3, C4, C5 | 3 |
 | `evaluation` | *Dose score*, *DVH score* y error por estructura; correlación, calibración, curvas de rechazo, AUROC, respuesta a perturbaciones y pruebas estadísticas | C6 | 4 |
-| `reporting` | Tablas y figuras del informe (guía, §5.4 y §5.5) | C1, C3, C6 | 4 |
+| `reporting` | Cortes axiales de un paciente, y tablas y figuras del informe (guía, §2.2, §5.4 y §5.5) | C1, C3, C6 | 1 y 4 |
 | `seeding` | Fija las semillas de Python, NumPy y PyTorch, y deriva las de cada parte de una ejecución | — | — |
 | `tracking` | Interfaz `RunTracker` y su implementación en MLflow | C7 | — |
 | `entrypoints` | CLI: un comando por etapa del flujo | — | — |

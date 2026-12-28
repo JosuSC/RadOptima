@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 from radoptima.contracts import DosePrediction, PatientAccuracy
-from radoptima.evaluation.accuracy import dvh_metrics, evaluate_accuracy, summarize_accuracy
+from radoptima.evaluation.accuracy import (
+    dvh_curve,
+    dvh_metrics,
+    evaluate_accuracy,
+    summarize_accuracy,
+)
 
 # Calculados con `provided_code/dose_evaluation_class.py` (revisión ce625e62) para el paciente
 # sintético de 128³ sin laringe y la predicción de `test_scores_match_the_official_code`
@@ -117,3 +122,16 @@ def test_wrong_patients_are_rejected(sample, make_sample):
         evaluate_accuracy(make_sample(dose_gy=None), predict(sample, sample.dose_gy))
     with pytest.raises(ValueError, match="No hay pacientes"):
         summarize_accuracy([])
+
+
+def test_dvh_curve_matches_a_case_solved_by_hand():
+    """Cuatro vóxeles de 10, 20, 30 y 40 Gy; el de 99 Gy no es de la estructura."""
+    dose = np.array([10.0, 20, 30, 40, 99])
+    curve = dvh_curve(dose, dose < 50, np.array([0, 10, 10.1, 40, 50]))
+
+    np.testing.assert_allclose(curve, [100, 100, 75, 25, 0])
+
+
+def test_dvh_curve_needs_a_structure():
+    with pytest.raises(ValueError, match="no tiene vóxeles"):
+        dvh_curve(np.ones(3), np.zeros(3, dtype=bool), np.arange(3))

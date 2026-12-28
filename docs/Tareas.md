@@ -35,8 +35,8 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-008 | Descargar OpenKBP (536 MB) y comprobar que están los 340 pacientes, con `uv run radoptima fetch` | — | Ronald, y quien necesite los datos | [Datos](../.sdd/04-datos.md) |
 | hecha | T-009 | Cargador: convertir cada paciente en un `PatientSample`, aunque le falten estructuras, y guardarlos con `uv run radoptima prepare` | T-006, T-007, T-008 | Ronald | [SPEC-005](../.sdd/specs/005-cargador.md), guía §2.2 |
 | hecha | T-010 | Tensor de entrada, normalización y aumento de datos (al voltear se intercambian las parótidas) | T-006, T-007 | Ronald | [SPEC-007](../.sdd/specs/007-tensor-de-entrada.md), [C2](../.sdd/03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red), guía §2.2 |
-| hecha | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Jery | [SPEC-013](../.sdd/specs/013-analisis-exploratorio.md), guía §2.2 |
-| hecha | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Alexby9511 | [SPEC-013](../.sdd/specs/013-figuras-axiales.md), guía §2.2 y §5.4 |
+| hecha | T-011 | Análisis exploratorio: estructuras por paciente, dosis y volúmenes de los PTV | T-009 | Jery y Josué | [SPEC-014](../.sdd/specs/014-analisis-exploratorio.md), guía §2.2 |
+| hecha | T-012 | Visualización: corte axial con TC, contornos, dosis, error e incertidumbre | T-006, T-007 | Alex y Josué | [SPEC-013](../.sdd/specs/013-figuras-axiales.md), guía §2.2 y §5.4 |
 
 ## Fase 2: línea base (29 de diciembre al 5 de enero)
 
@@ -46,7 +46,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-014 | U-Net 3D con dropout, y guardado y carga de checkpoints | T-006 | Ronald | [SPEC-006](../.sdd/specs/006-unet3d.md), guía §3.1 |
 | hecha | T-015 | Bucle de entrenamiento: pérdida, precisión mixta, reanudación, selección en validación y registro en MLflow | T-010, T-013, T-014 | Ronald | [SPEC-009](../.sdd/specs/009-entrenamiento.md), guía §3.2, [C7](../.sdd/03-contratos.md#c7-runrecord-y-runtracker) |
 | en curso | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decide si el ensemble tiene 3 o 5 redes ([D4](../.sdd/09-decisiones.md#d4)) | T-009, T-015 | **Ronald** (mejor portátil) | Guía §3.4 |
-| hecha | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Alexby9511 | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |
+| hecha | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Alex y Josué | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |
 
 ## Fase 3: incertidumbre (2 al 10 de enero)
 
@@ -67,7 +67,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 |---|---|---|---|---|---|
 | hecha | T-026 | Programar el análisis estadístico: Wilcoxon, Holm, tamaño del efecto e intervalos por *bootstrap* | T-004 | Ronald | [SPEC-004](../.sdd/specs/004-estadistica.md), [protocolo](../.sdd/05-metodologia.md#protocolo) |
 | pendiente | T-027 | Analizar la validación: recalibrar, detectar los casos con error alto, fijar los umbrales ([D5](../.sdd/09-decisiones.md#d5)) y **congelar** modelos y configuración | T-024, T-025 | Por asignar | Guía §4.2.1 y §4.2.3 |
-| pendiente | T-028 | Programar las tablas y figuras del informe, incluido el costo de cada método | T-012, T-023 | Por asignar | Guía §5.3 a §5.5 |
+| hecha | T-028 | Programar las tablas y figuras del informe, incluido el costo de cada método, y el comando `radoptima report` | T-012, T-023 | Josué | [SPEC-015](../.sdd/specs/015-tablas-y-figuras-del-informe.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.3 a §5.5 |
 | pendiente | T-029 | 🖥️ Ejecución final sobre los pacientes de test, **una sola vez** | T-026, T-027 | **Ronald** | [Protocolo](../.sdd/05-metodologia.md#protocolo) |
 
 ## Fase 5: informe y entrega (13 al 17 de enero)

@@ -97,3 +97,15 @@ uv run radoptima evaluate evaluate.run=<run_id de una predicción>
 ```
 
 Mide la exactitud y la calidad de la incertidumbre de una predicción guardada, sin GPU. Deja una fila por paciente en `results/metrics/<run_id>/per_patient.csv` y los agregados en MLflow ([SPEC-011](.sdd/specs/011-calidad-de-la-incertidumbre.md)).
+
+## Reunir los resultados
+
+```bash
+uv run radoptima report
+```
+
+Junta todas las evaluaciones de validación en un informe nuevo, `results/report/<partición>_<fecha y hora>/`, con `report.md`, las tablas en CSV y las figuras en PNG y PDF ([SPEC-015](.sdd/specs/015-tablas-y-figuras-del-informe.md)). Necesita la evaluación de la línea base (`uncertainty=deterministic`).
+
+- Si hay dos evaluaciones de lo mismo, se detiene y dice cuáles son: elige con `report.runs=[<a>,<b>]`.
+- El costo sale de MLflow, así que quien entrene en otro ordenador tiene que compartir su carpeta `mlruns/`: `report.trackers=[mlruns,<otra>]`.
+- Las evaluaciones anteriores a este comando hay que repetirlas con `radoptima evaluate`.

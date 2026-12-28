@@ -39,7 +39,7 @@ No hace falta la matriz de influencia ni ningún motor de dosis: el proyecto no 
 - **Los PTV casi no se solapan:** solo comparten 2 vóxeles en `pt_117` y 1 en `pt_272`. PTV70 está siempre; a 148 pacientes les falta PTV63 y a otros 33, PTV63 y PTV56.
 - **Faltan estructuras.** No todos los pacientes tienen todos los órganos. El canal del que falta va en cero (C2), el código de métricas no debe fallar y los pacientes con estructuras faltantes sirven como casos raros naturales en las pruebas fuera de distribución (guía, §4.2.3).
 - **Un solo sitio y una sola técnica:** cabeza y cuello con IMRT. La generalización a otros sitios queda fuera de alcance.
-- **El análisis exploratorio** (T-011) cuenta estructuras y volúmenes PTV en los 340 pacientes; la dosis de referencia se describe solo en entrenamiento y validación. Ver [SPEC-013](specs/013-analisis-exploratorio.md).
+- **El análisis exploratorio** (T-011) cuenta estructuras y volúmenes PTV en los 340 pacientes; la dosis de referencia se describe solo en entrenamiento y validación. Ver [SPEC-014](specs/014-analisis-exploratorio.md).
 
 ### Resultados T-011
 
@@ -69,7 +69,12 @@ Ejecución local de `uv run radoptima analyze` con la configuración predetermin
 | Media en la región válida | 200; 24.42 | 40; 24.50 |
 | Máximo en la región válida | 200; 74.32 | 40; 74.71 |
 
-El informe completo y sus tablas reproducibles se generan en `results/exploratory_analysis/`, fuera de git (regla 1). Los histogramas usan intervalos compartidos entre splits y porcentajes de pacientes.
+**Qué muestran:**
+- **Dos estructuras faltan en más de la mitad de los pacientes:** PTV63 (la tiene el 47 %) y el esófago (41 %). Sus métricas DVH se calculan con menos casos.
+- **PTV63 es más frecuente en validación:** la tiene el 65 %, frente al 45,5 % de entrenamiento y el 42 % de test (prueba exacta de Fisher: p = 0,037 y p = 0,016). Es una observación, no una prueba: al mirar diez estructuras, alguna diferencia así puede salir por casualidad. Aun así, la recalibración se ajusta con validación y supone que se parece al test ([SPEC-012](specs/012-recalibracion.md)), así que conviene mirar aparte la cobertura en PTV63.
+- **La dosis de referencia es casi igual** en entrenamiento y validación, y la mediana del volumen de PTV70 también lo es en las tres particiones.
+
+El informe completo y sus tablas reproducibles se generan en `results/exploratory_analysis/`, fuera de git (regla 1). Los histogramas usan intervalos compartidos entre particiones y porcentajes de pacientes.
 
 ## Descartados como base
 

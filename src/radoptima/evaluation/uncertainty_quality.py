@@ -20,12 +20,14 @@ from radoptima.contracts import (
     PatientSample,
     PatientUncertainty,
     RejectionCurve,
+    ReliabilityCurve,
     percent,
 )
 from radoptima.evaluation.accuracy import require_reference
 from radoptima.evaluation.statistics import Interval, bootstrap_interval
 
 REJECTED = np.linspace(0, 0.99, 100)  # puntos de la curva de rechazo; descartar todo no tiene error
+GROUPS = 20  # grupos de la curva de fiabilidad: cada uno, el 5 % de los vóxeles
 
 
 @dataclass(frozen=True, eq=False)
@@ -68,6 +70,7 @@ def evaluate_uncertainty(
             for zone, mask in zones.items()
         },
         rejection=rejection_curve(std, error),
+        reliability=reliability_curve(std, error),
     )
 
 
@@ -185,19 +188,29 @@ def perturbation_response(levels: ArrayLike, scores: ArrayLike) -> PerturbationR
 
 def rejection_curve(uncertainty: ArrayLike, error: ArrayLike) -> RejectionCurve:
     """Error medio de lo que queda al descartar los casos, vóxeles o pacientes, más inciertos."""
-    uncertainty, error = np.asarray(uncertainty, dtype=float), np.asarray(error, dtype=float)
-    if uncertainty.shape != error.shape:
-        raise ValueError(f"Hay distinto número de casos: {uncertainty.shape} y {error.shape}")
-    if error.ndim != 1 or error.size == 0:
-        raise ValueError("Hace falta una lista no vacía de casos")
-    if not (np.isfinite(uncertainty).all() and np.isfinite(error).all()):
-        raise ValueError("Hay valores que no son finitos")
+    uncertainty, error = _checked_cases(uncertainty, error)
     if not error.any():
         raise ValueError("El error es 0 en todos los casos: no hay nada que ordenar")
     return RejectionCurve(
         fractions=REJECTED,
         error=_error_of_the_kept(uncertainty, error),
         ideal=_error_of_the_kept(error, error),
+    )
+
+
+def reliability_curve(
+    uncertainty: ArrayLike, error: ArrayLike, groups: int = GROUPS
+) -> ReliabilityCurve:
+    """`σ` y error medios de los casos, ordenados por `σ` y repartidos en `groups` grupos iguales.
+
+    Si `σ` acierta, los grupos con más `σ` tienen más error; y si además tiene el tamaño correcto
+    y el error es normal, el error medio de cada grupo es `σ·√(2/π)`.
+    """
+    uncertainty, error = _checked_cases(uncertainty, error)
+    edges = np.linspace(0, error.size, groups + 1)
+    return ReliabilityCurve(
+        std=np.diff(_accumulated(uncertainty, uncertainty, edges)) * groups / error.size,
+        error=np.diff(_accumulated(uncertainty, error, edges)) * groups / error.size,
     )
 
 
@@ -238,17 +251,37 @@ def high_error(errors: ArrayLike, fraction: float) -> NDArray[np.bool_]:
 def _error_of_the_kept(
     order_by: NDArray[np.float64], error: NDArray[np.float64]
 ) -> NDArray[np.float64]:
-    """Error medio de los casos con menor `order_by`, para cada fracción descartada.
+    """Error medio de los casos con menor `order_by`, para cada fracción descartada."""
+    kept = (1 - REJECTED) * error.size
+    return _accumulated(order_by, error, kept) / kept
+
+
+def _accumulated(
+    order_by: NDArray[np.float64], values: NDArray[np.float64], counts: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """Suma de `values` en los primeros casos según `order_by`, para cada número de casos.
 
     Los empates se reparten por igual, que es la media de todos los órdenes posibles. Hay muchos:
     `σ` es 0 donde todas las predicciones eran negativas y se recortaron.
     """
     order = np.argsort(order_by, kind="stable")
-    accumulated = np.concatenate([[0], np.cumsum(error[order])])
+    accumulated = np.concatenate([[0], np.cumsum(values[order])])
     group_ends = np.flatnonzero(np.diff(order_by[order])) + 1
-    known = np.concatenate([[0], group_ends, [error.size]])
-    kept = (1 - REJECTED) * error.size
-    return np.interp(kept, known, accumulated[known]) / kept
+    known = np.concatenate([[0], group_ends, [values.size]])
+    return np.interp(counts, known, accumulated[known])
+
+
+def _checked_cases(
+    uncertainty: ArrayLike, error: ArrayLike
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    uncertainty, error = np.asarray(uncertainty, dtype=float), np.asarray(error, dtype=float)
+    if uncertainty.shape != error.shape:
+        raise ValueError(f"Hay distinto número de casos: {uncertainty.shape} y {error.shape}")
+    if error.ndim != 1 or error.size == 0:
+        raise ValueError("Hace falta una lista no vacía de casos")
+    if not (np.isfinite(uncertainty).all() and np.isfinite(error).all()):
+        raise ValueError("Hay valores que no son finitos")
+    return uncertainty, error
 
 
 def _zones(sample: PatientSample) -> Mapping[str, NDArray[np.bool_]]:

@@ -9,6 +9,7 @@ defaults:
   - perturbation: default
   - calibrate: default
   - evaluate: default
+  - report: default
   - experiment: default
   - _self_
 

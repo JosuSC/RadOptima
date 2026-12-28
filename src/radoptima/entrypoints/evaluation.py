@@ -12,7 +12,12 @@ import numpy as np
 import pandas as pd
 from omegaconf import DictConfig, OmegaConf
 
-from radoptima.contracts import PatientUncertainty, load_prediction, load_sample
+from radoptima.contracts import (
+    DosePrediction,
+    PatientUncertainty,
+    load_prediction,
+    load_sample,
+)
 from radoptima.entrypoints import runs
 from radoptima.evaluation.accuracy import evaluate_accuracy, summarize_accuracy
 from radoptima.evaluation.statistics import Interval, bootstrap_interval
@@ -24,15 +29,16 @@ from radoptima.evaluation.uncertainty_quality import (
 
 logger = logging.getLogger(__name__)
 
-PER_PATIENT, REJECTION = "per_patient.csv", "rejection.csv"
+PER_PATIENT, REJECTION, RELIABILITY = "per_patient.csv", "rejection.csv", "reliability.csv"
 
 
 @dataclass
 class Measures:
-    """Lo que deja una evaluación: una fila por paciente, las curvas y los agregados."""
+    """Lo que deja una evaluación: una fila por paciente, sus curvas y los agregados."""
 
     rows: list[dict[str, Any]] = field(default_factory=list)
     curves: list[pd.DataFrame] = field(default_factory=list)
+    groups: list[pd.DataFrame] = field(default_factory=list)
     aggregates: dict[str, float] = field(default_factory=dict)
 
 
@@ -59,6 +65,7 @@ def start_evaluation(settings: DictConfig) -> str:
         tables = {PER_PATIENT: pd.DataFrame(measures.rows)}
         if measures.curves:
             tables[REJECTION] = pd.concat(measures.curves)
+            tables[RELIABILITY] = pd.concat(measures.groups)
         for name, table in tables.items():
             table.to_csv(folder / name, index=False, encoding="utf-8", lineterminator="\n")
             tracker.log_artifact(folder / name)
@@ -78,7 +85,7 @@ def _measure(config: Mapping[str, Any], patients: Sequence[Path], source: Path) 
         sample, prediction = load_sample(path), load_prediction(source / path.name)
         accuracy = evaluate_accuracy(sample, prediction)
         accuracies.append(accuracy)
-        row = _identity(config, sample.patient_id, prediction.method)
+        row = _identity(config, prediction)
         row |= {"dose_score": accuracy.dose_score, "dvh_score": accuracy.dvh_score}
         row |= {f"dvh/{name}": error for name, error in accuracy.dvh_errors.items()}
         if prediction.std_gy is not None:
@@ -86,6 +93,7 @@ def _measure(config: Mapping[str, Any], patients: Sequence[Path], source: Path) 
             qualities.append(quality)
             row |= quality.metrics
             measures.curves.append(_curve_table(quality))
+            measures.groups.append(_group_table(quality))
         measures.rows.append(row)
         logger.info("%d/%d %s", number, len(patients), sample.patient_id)
 
@@ -108,7 +116,7 @@ def _measure_perturbed(
         sample, prediction = load_sample(path), load_prediction(source / path.name)
         scores = uncertainty_scores(sample, prediction)
         named = {f"score.{name}": score for name, score in scores.items()}
-        measures.rows.append(_identity(config, sample.patient_id, prediction.method) | named)
+        measures.rows.append(_identity(config, prediction) | named)
         for name, score in named.items():
             columns.setdefault(name, []).append(score)
     resamples = config["evaluate"]["resamples"]
@@ -121,12 +129,13 @@ def _measure_perturbed(
     return measures
 
 
-def _identity(config: Mapping[str, Any], patient_id: str, method: str) -> dict[str, Any]:
+def _identity(config: Mapping[str, Any], prediction: DosePrediction) -> dict[str, Any]:
     """Qué se midió: así se pueden juntar las tablas de varias evaluaciones."""
     predict = config["predict"]
     return {
-        "patient_id": patient_id,
-        "method": method,
+        "patient_id": prediction.patient_id,
+        "method": prediction.method,
+        "n_samples": prediction.n_samples,
         "calibration": runs.recalibration(config),
         "perturbation": predict["perturbation"],
         "level": predict["level"],
@@ -141,6 +150,18 @@ def _curve_table(quality: PatientUncertainty) -> pd.DataFrame:
             "fraction": curve.fractions,
             "error": curve.error,
             "ideal": curve.ideal,
+        }
+    )
+
+
+def _group_table(quality: PatientUncertainty) -> pd.DataFrame:
+    curve = quality.reliability
+    return pd.DataFrame(
+        {
+            "patient_id": quality.patient_id,
+            "group": np.arange(1, curve.std.size + 1),
+            "std": curve.std,
+            "error": curve.error,
         }
     )
 

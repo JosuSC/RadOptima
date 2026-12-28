@@ -3,13 +3,16 @@
 Comprueban los datos que se dibujan en cada panel, la orientación radiológica,
 las barras de color con unidades, la leyenda de estructuras, la validación de
 paciente, formas, eje y corte, la elección del corte por defecto y que importar
-el paquete no cargue Matplotlib.
+el paquete no cargue Matplotlib. También el encuadre y el tamaño real, los avisos
+de las escalas y la figura con varios pacientes.
 """
 
 from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
+from itertools import pairwise
 
 import matplotlib
 
@@ -19,16 +22,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.axes import Axes
+from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 from numpy.typing import NDArray
 
 from radoptima.contracts import DosePrediction, PatientSample
 from radoptima.reporting.visualization import (
-    _STRUCTURE_COLORS,
     DOSE_CMAP,
     DOSE_VMAX_GY,
+    STRUCTURE_COLORS,
     plot_axial_comparison,
     plot_axial_dose,
     plot_axial_error,
+    plot_axial_patients,
     plot_axial_tc_with_contours,
     plot_axial_uncertainty,
 )
@@ -185,10 +190,10 @@ def test_tc_orientation_keeps_radiological_convention() -> None:
     legend = ax.get_legend()
     assert legend is not None
     labels = [text.get_text() for text in legend.get_texts()]
-    assert set(labels) == {"PTV70", "RightParotid", "LeftParotid"}
+    assert set(labels) == {"PTV70", "Parótida D", "Parótida I"}
 
-    right = ax.collections[labels.index("RightParotid")]
-    left = ax.collections[labels.index("LeftParotid")]
+    right = ax.collections[labels.index("Parótida D")]
+    left = ax.collections[labels.index("Parótida I")]
     right_min, right_max, right_y_min, right_y_max = _contour_bounds(right)
     left_min, left_max, _, _ = _contour_bounds(left)
     assert right_max < left_min
@@ -213,7 +218,7 @@ def test_tc_legend_hides_structures_absent_in_slice() -> None:
     ax = plot_axial_tc_with_contours(sample, slice_idx=3, axis=2)
 
     labels = [text.get_text() for text in ax.get_legend().get_texts()]
-    assert set(labels) == {"PTV70", "RightParotid"}
+    assert set(labels) == {"PTV70", "Parótida D"}
 
 
 def test_tc_legend_stays_inside_figure_with_many_structures() -> None:
@@ -284,9 +289,9 @@ def test_tc_rejects_invalid_axis_or_slice_without_creating_figure(
 
 def test_structure_palette_is_distinct_and_has_contrast() -> None:
     """Los colores son únicos y legibles sobre blanco."""
-    colors = list(_STRUCTURE_COLORS.values())
+    colors = list(STRUCTURE_COLORS.values())
     assert len(colors) == len(set(colors))
-    for name, color in _STRUCTURE_COLORS.items():
+    for name, color in STRUCTURE_COLORS.items():
         assert _contrast_on_white(color) >= 4.4, f"{name} ({color})"
 
 
@@ -663,3 +668,322 @@ def test_comparison_all_axes_extract_correct_slice() -> None:
         np.testing.assert_allclose(displayed, expected)
         assert f"corte 2 (eje {axis})" in fig.get_suptitle()
         plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# Encuadre, tamaño real y contornos
+# ---------------------------------------------------------------------------
+
+
+def _box(
+    rows: slice, cols: slice, slices: slice = slice(None), shape: tuple[int, int, int] = (20, 24, 7)
+) -> NDArray[np.bool_]:
+    """Máscara rectangular."""
+    mask = np.zeros(shape, dtype=np.bool_)
+    mask[rows, cols, slices] = True
+    return mask
+
+
+def _window(ax: Axes) -> tuple[float, float, float, float]:
+    """Límites visibles: izquierda, derecha, arriba y abajo, en vóxeles."""
+    return (*ax.get_xlim(), *reversed(ax.get_ylim()))
+
+
+def test_every_panel_is_framed_on_the_valid_region() -> None:
+    """El paciente llena el panel: se ven la región válida y dos vóxeles de margen."""
+    region = _box(slice(5, 12), slice(8, 18))
+    sample = replace(_make_sample((20, 24, 7)), possible_dose_mask=region)
+    fig = plot_axial_comparison(sample, _make_prediction(sample), slice_idx=3)
+
+    for ax in _panel_axes(fig):
+        assert _window(ax) == (5.5, 19.5, 2.5, 13.5)
+
+
+def test_a_slice_without_valid_region_is_shown_whole() -> None:
+    region = _box(slice(5, 12), slice(8, 18), slice(0, 2))
+    sample = replace(_make_sample((20, 24, 7)), possible_dose_mask=region)
+    ax = plot_axial_tc_with_contours(sample, slice_idx=5)
+
+    assert _window(ax) == (-2.5, 25.5, -2.5, 21.5)
+
+
+@pytest.mark.parametrize(("axis", "expected"), [(0, 3.0 / 2.0), (1, 4.0 / 2.0), (2, 4.0 / 3.0)])
+def test_voxels_keep_their_real_proportions(axis: int, expected: float) -> None:
+    """Los vóxeles no son cúbicos: sin esto, los otros planos salen deformados."""
+    sample = replace(_make_sample(), voxel_size_mm=(4.0, 3.0, 2.0))
+    fig = plot_axial_comparison(sample, _make_prediction(sample), slice_idx=3, axis=axis)
+
+    assert [ax.get_aspect() for ax in _panel_axes(fig)] == [pytest.approx(expected)] * 5
+
+
+def test_tc_marks_the_sides_and_five_centimetres() -> None:
+    """D a la izquierda de la imagen e I a la derecha; la barra mide 50 mm."""
+    sample = replace(_make_sample((20, 24, 7)), voxel_size_mm=(5.0, 4.0, 3.0))
+    ax = plot_axial_tc_with_contours(sample, slice_idx=3)
+
+    ax.figure.draw_without_rendering()
+    marks = {text.get_text(): text.get_window_extent() for text in ax.texts}
+    assert marks["D"].x1 < marks["I"].x0
+    (bar,) = [artist for artist in ax.artists if isinstance(artist, AnchoredSizeBar)]
+    assert bar.txt_label.get_text() == "5 cm"
+    drawn = bar.size_bar.get_window_extent().width
+    assert drawn == pytest.approx(ax.get_window_extent().width * 50.0 / (28 * 4.0), rel=0.02)
+
+
+def test_only_the_axial_plane_marks_the_sides() -> None:
+    """En los otros planos la imagen no va de derecha a izquierda del paciente."""
+    ax = plot_axial_tc_with_contours(_make_sample(), slice_idx=3, axis=0)
+
+    assert not {"D", "I"} & {text.get_text() for text in ax.texts}
+
+
+def test_the_contour_follows_the_border_of_the_voxels() -> None:
+    """Un vóxel suelto se rodea entero, y no con un rombo más pequeño que él."""
+    structures = {"PTV56": _box(slice(6, 7), slice(9, 10))}
+    sample = _make_sample((20, 24, 7), with_dose=False, structures=structures)
+    ax = plot_axial_tc_with_contours(sample, slice_idx=3)
+
+    (path,) = ax.collections[0].get_paths()
+    assert _contour_bounds(ax.collections[0]) == pytest.approx((8.5, 9.5, 5.5, 6.5))
+    x, y = path.vertices[:, 0], path.vertices[:, 1]
+    area = abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2
+    assert area > 0.95
+
+
+def test_a_structure_at_the_border_of_the_volume_has_a_closed_contour() -> None:
+    sample = _make_sample((20, 24, 7), structures={"PTV70": _box(slice(0, 4), slice(0, 5))})
+    ax = plot_axial_tc_with_contours(sample, slice_idx=3)
+
+    assert _contour_bounds(ax.collections[0]) == pytest.approx((-0.5, 4.5, -0.5, 3.5))
+
+
+def test_the_ptv_of_lower_dose_are_drawn_on_top() -> None:
+    """PTV63 y PTV56 pueden ser un anillo de un vóxel alrededor del PTV70, que los taparía."""
+    structures = {
+        "PTV56": _box(slice(1, 2), slice(1, 2)),
+        "SpinalCord": _box(slice(3, 4), slice(1, 2)),
+        "PTV70": _box(slice(5, 6), slice(1, 2)),
+        "PTV63": _box(slice(7, 8), slice(1, 2)),
+        "Mandible": _box(slice(9, 10), slice(1, 2)),
+    }
+    ax = plot_axial_tc_with_contours(_make_sample((20, 24, 7), structures=structures), slice_idx=3)
+
+    labels = [text.get_text() for text in ax.get_legend().get_texts()]
+    assert labels == ["Médula", "Mandíbula", "PTV70", "PTV63", "PTV56"]
+
+
+def test_the_maps_mark_all_the_ptv_with_one_contour() -> None:
+    """Entre dos PTV que se tocan no se dibuja una frontera."""
+    structures = {
+        "PTV70": _box(slice(6, 8), slice(6, 8)),
+        "PTV63": _box(slice(6, 8), slice(8, 10)),
+        "SpinalCord": _box(slice(12, 14), slice(6, 8)),
+    }
+    sample = _make_sample((20, 24, 7), structures=structures)
+    fig = plot_axial_comparison(sample, _make_prediction(sample), slice_idx=3)
+
+    for ax in _panel_axes(fig)[1:]:
+        (contour,) = ax.collections
+        assert len(contour.get_paths()) == 1
+        assert _contour_bounds(contour) == pytest.approx((5.5, 9.5, 5.5, 7.5))
+
+
+# ---------------------------------------------------------------------------
+# Escalas
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "limits", "extend"),
+    [
+        (9.0, {}, "neither"),
+        (11.0, {}, "max"),
+        (9.0, {"vmin": 10.0}, "min"),
+    ],
+)
+def test_the_bar_says_when_a_value_is_out_of_scale(
+    value: float, limits: dict[str, float], extend: str
+) -> None:
+    """Un valor fuera de la escala sale del color del extremo: la barra lo avisa con una flecha."""
+    volume = np.full((6, 4, 3), value, dtype=np.float32)
+    ax = plot_axial_dose(volume, np.ones_like(volume, bool), 1, **({"vmax": 10.0} | limits))
+
+    assert ax.images[0].colorbar.extend == extend
+
+
+def test_the_bar_ignores_what_is_outside_the_valid_region() -> None:
+    volume = np.full((6, 4, 3), 5.0, dtype=np.float32)
+    volume[0, 0, 1] = 99.0
+    mask = np.ones(volume.shape, dtype=np.bool_)
+    mask[0, 0, 1] = False
+
+    assert plot_axial_dose(volume, mask, 1, vmax=10.0).images[0].colorbar.extend == "neither"
+
+
+# ---------------------------------------------------------------------------
+# plot_axial_patients
+# ---------------------------------------------------------------------------
+
+
+def _bars(fig: plt.Figure) -> list[Axes]:
+    images = [image for ax in fig.axes for image in ax.images]
+    return [image.colorbar.ax for image in images if image.colorbar is not None]
+
+
+def _patient_rows(fig: plt.Figure) -> list[list[Axes]]:
+    """Paneles de la figura, por filas y sin las barras de color."""
+    bars = _bars(fig)
+    grid = [ax for ax in fig.axes if ax not in bars]
+    tops = sorted({round(ax.get_subplotspec().rowspan.start) for ax in grid})
+    return [[ax for ax in grid if ax.get_subplotspec().rowspan.start == top] for top in tops]
+
+
+def _other_patient(**changes: object) -> PatientSample:
+    return replace(_make_sample((20, 24, 7)), patient_id="pt_otro", **changes)
+
+
+def test_patients_draws_one_row_per_patient_with_their_data() -> None:
+    """Cada fila es de un paciente y cada columna, del dato que dice su título.
+
+    Con valores al azar: si todos los cortes fueran iguales, no se notaría uno equivocado.
+    """
+    volumes = np.random.default_rng(0).uniform(1, 70, (6, 20, 24, 7)).astype(np.float32)
+    first = replace(_make_sample((20, 24, 7)), dose_gy=volumes[0])
+    second = _other_patient(dose_gy=volumes[1])
+    predictions = [
+        replace(_make_prediction(first), mean_gy=volumes[2], std_gy=volumes[3]),
+        replace(_make_prediction(second), mean_gy=volumes[4], std_gy=volumes[5]),
+    ]
+    fig = plot_axial_patients([(first, predictions[0]), (second, predictions[1])], [2, 4])
+
+    rows = _patient_rows(fig)
+    assert [ax.get_title() for ax in rows[0]] == [
+        "TC + contornos",
+        "Dosis real",
+        "Dosis predicha",
+        "Error |real − predicha|",
+        "Incertidumbre σ",
+    ]
+    assert [row[0].get_ylabel() for row in rows] == ["pt_test\ncorte 2", "pt_otro\ncorte 4"]
+    for row, sample, prediction, index in zip(
+        rows, (first, second), predictions, (2, 4), strict=True
+    ):
+        expected = (
+            sample.ct,
+            sample.dose_gy,
+            prediction.mean_gy,
+            np.abs(sample.dose_gy - prediction.mean_gy),
+            prediction.std_gy,
+        )
+        for ax, volume in zip(row, expected, strict=True):
+            np.testing.assert_allclose(_image_values(ax), volume[:, :, index], rtol=1e-5)
+
+
+@pytest.mark.parametrize("rows", [1, 3])
+def test_patients_aligns_the_panels_of_each_row(rows: int) -> None:
+    """Las barras de color no empujan a unas columnas más que a otras."""
+    sample = _make_sample((20, 24, 7))
+    fig = plot_axial_patients([(sample, _make_prediction(sample))] * rows, [3] * rows)
+    fig.draw_without_rendering()
+
+    for row in _patient_rows(fig):
+        bottoms = [ax.get_window_extent().y0 for ax in row]
+        assert bottoms == pytest.approx([bottoms[0]] * 5, abs=0.1)
+
+
+def test_patients_share_the_scale_and_the_millimetres_of_each_column() -> None:
+    """Con el mismo color y el mismo tamaño para lo mismo, las filas se pueden comparar."""
+    first = replace(_make_sample((20, 24, 7)), voxel_size_mm=(2.0, 2.0, 2.0))
+    second = _other_patient(voxel_size_mm=(5.0, 4.0, 2.0))
+    low, high = _make_prediction(first), _make_prediction(second)
+    high = replace(high, std_gy=2 * high.std_gy)
+    fig = plot_axial_patients([(first, low), (second, high)], [3, 3])
+
+    rows = _patient_rows(fig)
+    for one, other in zip(rows[0][1:], rows[1][1:], strict=True):
+        assert one.images[0].get_clim() == other.images[0].get_clim()
+    assert rows[0][4].images[0].get_clim() == pytest.approx((0.0, 5.0))
+    for row, (height, width) in zip(rows, ((2.0, 2.0), (5.0, 4.0)), strict=True):
+        left, right, top, bottom = _window(row[0])
+        assert (right - left) * width == pytest.approx((24 + 4) * 4.0)
+        assert (bottom - top) * height == pytest.approx((20 + 4) * 5.0)
+    assert len(_bars(fig)) == 4
+
+
+def test_patients_uses_the_default_slice_of_each_one() -> None:
+    first = _make_sample((20, 24, 7), structures={"PTV70": _box(slice(4, 9), slice(4, 9), 5)})
+    second = _other_patient(structures={"PTV63": _box(slice(4, 9), slice(4, 9), 1)})
+    fig = plot_axial_patients([(first, None), (second, None)])
+
+    assert [row[0].get_ylabel() for row in _patient_rows(fig)] == [
+        "pt_test\ncorte 5",
+        "pt_otro\ncorte 1",
+    ]
+
+
+def test_patients_says_what_is_missing_and_omits_empty_columns() -> None:
+    """Una columna sin datos no aparece; si solo le faltan a uno, su panel lo dice."""
+    first, second = _make_sample((20, 24, 7)), _other_patient(dose_gy=None)
+    fig = plot_axial_patients(
+        [(first, _make_prediction(first, with_std=False)), (second, _make_prediction(second))],
+        [3, 3],
+    )
+
+    rows = _patient_rows(fig)
+    shown = [[len(ax.images) for ax in row] for row in rows]
+    assert shown == [[1, 1, 1, 1, 0], [1, 0, 1, 0, 1]]
+    empty = [ax for row in rows for ax in row if not ax.images]
+    assert all(ax.texts[0].get_text() == "no disponible" for ax in empty)
+
+    without_std = plot_axial_patients([(first, _make_prediction(first, with_std=False))], [3])
+    assert len(_patient_rows(without_std)[0]) == 4
+    assert len(_patient_rows(plot_axial_patients([(second, None)], [3]))[0]) == 1
+
+
+@pytest.mark.parametrize("depth_mm", [0.5, 6.0])
+def test_patients_texts_fit_in_the_figure(depth_mm: float) -> None:
+    """También con cortes anchos y bajos, como los de los hombros."""
+    sample = replace(_make_eight_structure_sample(), voxel_size_mm=(depth_mm, 6.0, 3.0))
+    fig = plot_axial_patients([(sample, _make_prediction(sample))] * 3, [3, 3, 3])
+    fig.draw_without_rendering()
+
+    (legend,) = fig.legends
+    assert len(legend.get_texts()) == 8
+    panels = [row[0] for row in _patient_rows(fig)]
+    names = [ax.yaxis.label.get_window_extent() for ax in panels]
+    titles = [ax.title.get_window_extent() for ax in _patient_rows(fig)[0]]
+    for box in (legend.get_window_extent(), *names, *titles):
+        assert fig.bbox.x0 <= box.x0 and box.x1 <= fig.bbox.x1
+        assert fig.bbox.y0 <= box.y0 and box.y1 <= fig.bbox.y1
+    for upper, lower in pairwise(names):
+        assert lower.y1 < upper.y0
+    assert all(name.x1 <= ax.get_window_extent().x0 for name, ax in zip(names, panels, strict=True))
+    assert legend.get_window_extent().y1 <= panels[-1].get_window_extent().y0
+
+
+def test_patients_can_name_each_row() -> None:
+    first, second = _make_sample((20, 24, 7)), _other_patient()
+    fig = plot_axial_patients([(first, None), (second, None)], [2, 4], ["típico", "difícil"])
+
+    assert [row[0].get_ylabel() for row in _patient_rows(fig)] == [
+        "típico\npt_test\ncorte 2",
+        "difícil\npt_otro\ncorte 4",
+    ]
+
+
+def test_patients_rejects_wrong_input_without_creating_figure() -> None:
+    first, second = _make_sample((20, 24, 7)), _other_patient()
+    with pytest.raises(ValueError, match="ningún paciente"):
+        plot_axial_patients([])
+    with pytest.raises(ValueError, match="1 cortes para 2 pacientes"):
+        plot_axial_patients([(first, None), (second, None)], [3])
+    with pytest.raises(ValueError, match="1 nombres para 2 pacientes"):
+        plot_axial_patients([(first, None), (second, None)], names=["típico"])
+    with pytest.raises(ValueError, match="no de «pt_otro»"):
+        plot_axial_patients([(first, None), (second, _make_prediction(first))])
+    with pytest.raises(ValueError, match="fuera de rango"):
+        plot_axial_patients([(first, None)], [7])
+    small = _make_sample()
+    with pytest.raises(ValueError, match="misma forma"):
+        plot_axial_patients([(first, _make_prediction(small))])
+    assert plt.get_fignums() == []

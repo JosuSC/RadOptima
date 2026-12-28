@@ -33,7 +33,7 @@ def iter_prepared_samples(
     """Cargar pacientes preparados de a uno, en el orden oficial de splits."""
     unknown_splits = set(splits) - set(SPLITS)
     if unknown_splits:
-        raise ValueError(f"Unknown splits: {sorted(unknown_splits)}")
+        raise ValueError(f"Particiones desconocidas: {sorted(unknown_splits)}")
 
     for split in splits:
         for path in sorted((processed / split).glob("*.npz")):
@@ -41,30 +41,13 @@ def iter_prepared_samples(
 
 
 def analyze_samples(samples: Iterable[PatientSample]) -> ExploratoryAnalysis:
-    """Extraer una fila de métricas por paciente y derivar de ella todos los resúmenes."""
-    rows = []
-    for sample in samples:
-        rows.append(_patient_metrics_row(sample))
-        del sample
+    """Extraer una fila de métricas por paciente y derivar de ella todos los resúmenes.
 
-    patient_metrics = pd.DataFrame(rows)
+    Los pacientes se leen de uno en uno: solo se conservan sus números, no sus volúmenes.
+    """
+    patient_metrics = pd.DataFrame([_patient_metrics_row(sample) for sample in samples])
     if patient_metrics.empty:
-        patient_metrics = pd.DataFrame(
-            columns=[
-                "patient_id",
-                "split",
-                "valid_region_fraction",
-                "dose_mean_gy",
-                "dose_max_gy",
-                *[f"{structure}_present" for structure in STRUCTURES],
-                *[f"{ptv}_volume_cc" for ptv in TARGETS],
-                *[
-                    f"{structure}_{metric}_gy"
-                    for structure in STRUCTURES
-                    for metric in ("d95", "dmean", "dmax")
-                ],
-            ]
-        )
+        raise ValueError("No hay pacientes que analizar")
 
     return ExploratoryAnalysis(
         patient_metrics=patient_metrics,
@@ -81,20 +64,6 @@ def save_exploratory_analysis(
 ) -> dict[str, Path]:
     """Guardar las tablas del análisis como CSV."""
     output_directory.mkdir(parents=True, exist_ok=True)
-    obsolete_tables = (
-        "dataset_summary.csv",
-        "structure_dose_metrics.csv",
-        "ptv_overlap.csv",
-        "voxel_size_distribution.csv",
-        "anatomy_dose_correlations.csv",
-        "anatomical_spatial_summary.csv",
-        "split_comparison.csv",
-        "extreme_cases.csv",
-        "ptv_geometry_quality.csv",
-    )
-    for filename in obsolete_tables:
-        (output_directory / filename).unlink(missing_ok=True)
-
     tables = {
         "patient_metrics.csv": analysis.patient_metrics,
         "structure_presence.csv": analysis.structure_presence,

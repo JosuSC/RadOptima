@@ -49,7 +49,7 @@ Se pueden programar y comprobar ya, con datos sintéticos, sin esperar a la red 
 uv run radoptima evaluate evaluate.run=<run_id de una predicción>
 ```
 
-Lee las predicciones guardadas, sin ejecutar la red (RF-06). En `results/metrics/<run_id>/` guarda `per_patient.csv`, con una fila por paciente, y `rejection.csv`, con las curvas de rechazo que dibujará T-028. Los agregados van a MLflow (C7).
+Lee las predicciones guardadas, sin ejecutar la red (RF-06). En `results/metrics/<run_id>/` guarda `per_patient.csv`, con una fila por paciente, `rejection.csv`, con las curvas de rechazo, y `reliability.csv`, con el error por grupos de `σ` ([SPEC-015](015-tablas-y-figuras-del-informe.md)). Los agregados van a MLflow (C7).
 - Si faltan pacientes, da un error: una predicción cortada no se evalúa a medias. Solo se aceptan las ausencias que `drop_oars` deja fuera a propósito.
 - Con la línea base, que no tiene `σ`, solo calcula la exactitud.
 - Con una entrada perturbada solo guarda las puntuaciones de `σ`: la dosis de referencia ya no corresponde a esa entrada ([SPEC-003](003-perturbaciones.md)).

@@ -1,16 +1,16 @@
-# SPEC-013: Análisis exploratorio de OpenKBP
+# SPEC-014: Análisis exploratorio de OpenKBP
 
 | Campo | Valor |
 |---|---|
 | Estado | `implementada` |
-| Autor(es) | Jery |
+| Autor(es) | Jery y Josué |
 | Fecha | 2026-12-27 |
 | Tareas | T-011 |
-| Contratos afectados | ninguno |
+| Contratos afectados | C1 |
 
 ## 1. Contexto y motivación
 
-T-011 describe la presencia de estructuras, las dosis de referencia y los volúmenes de los PTV en OpenKBP. El informe actual mantiene todos los volúmenes de los pacientes en memoria, incluye el conjunto de test en los resúmenes de dosis y genera figuras redundantes con interpretaciones que no se derivan de los resultados.
+T-011 describe la presencia de estructuras, las dosis de referencia y los volúmenes de los PTV en OpenKBP. Sirve para saber qué estructuras faltan, si las tres particiones se parecen y con cuántos casos se calcula cada métrica.
 
 ## 2. Comportamiento esperado
 
@@ -20,6 +20,8 @@ T-011 describe la presencia de estructuras, las dosis de referencia y los volúm
 - Guardar tablas CSV reproducibles en `results/exploratory_analysis/tables/`, una fila por paciente en `patient_metrics.csv` y figuras resumidas en `figures/`.
 - Usar intervalos comunes y porcentajes dentro de cada partición en las comparaciones de histogramas.
 - Escribir en el informe las cifras obtenidas de las tablas; limitarlo a cinco figuras sobre presencia de estructuras, volúmenes PTV, estructuras faltantes y dosis.
+- Resumir en el informe qué muestran los datos: estructuras poco frecuentes, la que más cambia entre particiones y el rango de tamaños de los PTV. Son descripciones, no pruebas de que haya una diferencia.
+- Si no hay pacientes preparados, avisar de que falta `radoptima prepare`, sin crear archivos.
 - Citar OpenKBP y distinguir análisis exploratorio de validación clínica.
 
 ## 3. Fuera de alcance
@@ -31,7 +33,7 @@ T-011 describe la presencia de estructuras, las dosis de referencia y los volúm
 
 ## 4. Contratos afectados
 
-Ninguno. La salida es documentación y tablas de análisis, no un contrato entre módulos.
+C1: `load_sample` acepta `include_dose=False`, que devuelve el paciente con `dose_gy=None` sin leer su dosis. Es un parámetro opcional, así que lo que ya existía no cambia. La salida del análisis son tablas y figuras, no un contrato entre módulos.
 
 ## 5. Criterios de aceptación
 
@@ -40,17 +42,20 @@ Ninguno. La salida es documentación y tablas de análisis, no un contrato entre
 - [x] CA-3: Los histogramas comparables usan los mismos bordes de intervalos y muestran porcentajes de pacientes.
 - [x] CA-4: El informe contiene cinco figuras y las interpretaciones y cifras se generan a partir de las tablas.
 - [x] CA-5: Las pruebas comprueban valores conocidos, la omisión de dosis de test y la ejecución del comando.
-- [x] CA-6: Los resultados de la ejecución local de 340 pacientes se añaden a `.sdd/04-datos.md`; no se suben archivos derivados.
+- [x] CA-6: Las tres particiones se distinguen también con daltonismo, y las figuras y el informe usan los mismos nombres en español que las figuras axiales.
+- [x] CA-7: Con `include_dose=False`, un paciente se lee aunque su dosis esté dañada: la prueba de que no se toca.
+- [x] CA-8: Sin pacientes preparados, el comando termina con un aviso y no crea archivos.
+- [x] CA-9: Los resultados de la ejecución local de 340 pacientes se añaden a `.sdd/04-datos.md`; no se suben archivos derivados.
 
 ## 6. Plan técnico
 
-Crear un iterador de muestras preparadas por split, extraer métricas escalares en una pasada y construir todas las tablas y figuras a partir del `DataFrame` resultante. La dosis se extrae únicamente cuando el split es train o validation. Las figuras de anatomía y análisis secundarios redundantes se eliminan; no existe aún en esta rama una API de visualización axial de T-012 que pueda reutilizarse.
+Crear un iterador de muestras preparadas por split, extraer métricas escalares en una pasada y construir todas las tablas y figuras a partir del `DataFrame` resultante. La dosis se extrae únicamente cuando el split es train o validation. Las figuras anatómicas no se repiten aquí: son de T-012 ([SPEC-013](013-figuras-axiales.md)).
 
 ## 7. Tareas
 
 | ID | Tarea | Responsable |
 |---|---|---|
-| T-011 | Analizar presencia de estructuras, dosis y volúmenes PTV | Jery |
+| T-011 | Analizar presencia de estructuras, dosis y volúmenes PTV | Jery y Josué |
 
 ## 8. Riesgos
 
@@ -62,8 +67,8 @@ Crear un iterador de muestras preparadas por split, extraer métricas escalares 
 
 ## 9. Verificación
 
-- Pruebas unitarias con pacientes sintéticos y cifras esperadas.
-- Prueba del comando `analyze` con un directorio de datos temporal.
+- Pruebas unitarias con pacientes pequeños de dosis elegidas a mano: D95, media, máximo, medianas de grupo, porcentajes y lo que dibuja cada figura.
+- Prueba del comando `analyze` con pacientes guardados en una carpeta temporal, sin sustituir ninguna función.
 - Ejecución de `uv run radoptima analyze` con los 340 pacientes preparados disponibles y validación de los tamaños de las salidas.
 
 ## 10. Referencias
