@@ -49,6 +49,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     f["fetch: clonar OpenKBP en una revisión fija"] --> p["prepare: CSV a PatientSample (C1)"]
+    p --> x["analyze: análisis exploratorio"]
     p --> t["train: U-Net 3D"]
     t --> ck[("checkpoints/")]
     ck --> pr["predict: método de incertidumbre (C4)"]
@@ -66,6 +67,7 @@ flowchart LR
 |---|---|---|---|---|
 | `fetch` | Repositorio oficial de OpenKBP | `data/raw/open-kbp/` y la revisión descargada | `data` | No |
 | `prepare` | `data/raw/open-kbp/` | `data/processed/<split>/<patient_id>.npz` | `data` | No |
+| `analyze` | `data/processed/` | Tablas, figuras e informe en `results/exploratory_analysis/` | `data` y `reporting` | No |
 | `train` | Casos preparados de entrenamiento y validación | `checkpoints/<run_id>/` | `training` | Sí |
 | `predict` | Casos preparados y uno o varios checkpoints | `results/predictions/<run_id>/<patient_id>.npz` | `uncertainty` | Sí |
 | `calibrate` | Predicciones de validación (ajuste) y de test (aplicación) | Predicciones recalibradas, con su propio `run_id` | `uncertainty` | No |

@@ -31,6 +31,7 @@ figura compuesta, como hace ``plot_axial_patients`` con varios pacientes.
 from __future__ import annotations
 
 __all__ = [
+    "STRUCTURE_LABELS",
     "plot_axial_comparison",
     "plot_axial_dose",
     "plot_axial_error",
@@ -82,7 +83,11 @@ _STRUCTURE_COLORS = {
     "Mandible": "#6A3D9A",
 }
 
-_STRUCTURE_LABELS = {
+# Nombre de cada estructura en las figuras y tablas del informe
+STRUCTURE_LABELS = {
+    "PTV70": "PTV70",
+    "PTV63": "PTV63",
+    "PTV56": "PTV56",
     "Brainstem": "Tronco",
     "SpinalCord": "Médula",
     "RightParotid": "Parótida D",
@@ -129,7 +134,7 @@ def _contour_style(structure_name: str, linewidth: float) -> tuple[float, str]:
 def _legend_line(structure_name: str, linewidth: float = 1.0) -> Line2D:
     """Línea de la leyenda con el color, el estilo y el nombre de una estructura."""
     lw, linestyle = _contour_style(structure_name, linewidth)
-    label = _STRUCTURE_LABELS.get(structure_name, structure_name)
+    label = STRUCTURE_LABELS[structure_name]
     return Line2D([0], [0], color=_color_for(structure_name), lw=lw, ls=linestyle, label=label)
 
 

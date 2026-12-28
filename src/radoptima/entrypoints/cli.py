@@ -90,20 +90,17 @@ def analyze(
     _show_progress()
     settings = load_config(config_dir, overrides or [])
     processed = Path(settings.paths.data) / "processed"
-    analysis = analyze_samples(iter_prepared_samples(processed))
-
-    if analysis.patient_metrics.empty:
-        typer.echo(
-            f"No prepared samples found in {processed}. Run `radoptima prepare` first.",
-            err=True,
-        )
-        raise typer.Exit(1)
+    try:
+        analysis = analyze_samples(iter_prepared_samples(processed))
+    except ValueError as error:
+        typer.echo(f"{processed}: {error}. ¿Falta ejecutar `radoptima prepare`?", err=True)
+        raise typer.Exit(1) from error
 
     output_directory = Path(settings.paths.results) / "exploratory_analysis"
-    paths = save_exploratory_analysis(analysis, output_directory / "tables")
-    paths.update(generate_exploratory_report(analysis, output_directory))
+    save_exploratory_analysis(analysis, output_directory / "tables")
+    generate_exploratory_report(analysis, output_directory)
 
-    typer.echo("Exploratory analysis: " + ", ".join(str(path) for path in paths.values()))
+    typer.echo(f"Análisis de {len(analysis.patient_metrics)} pacientes en {output_directory}")
 
 
 @app.command()

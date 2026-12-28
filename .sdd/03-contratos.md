@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.8 (borrador), 2026-12-26.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.9 (borrador), 2026-12-27.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -44,7 +44,7 @@ Todo lo que se sabe de un paciente.
 - Una estructura que falta **no aparece** en `structures`; nunca se representa con una máscara vacía. `missing_structures` devuelve las que faltan.
 - `dose_gy`, si existe, es finita y no negativa.
 
-**En disco:** `save_sample` y `load_sample`, en `data/processed/<split>/<patient_id>.npz`.
+**En disco:** `save_sample` y `load_sample`, en `data/processed/<split>/<patient_id>.npz`. `load_sample(path, include_dose=False)` deja `dose_gy` en `None` sin leer la dosis; lo usa el análisis exploratorio con los pacientes de test ([P7](00-constitucion.md)).
 
 ## C2 Tensor de entrada y salida de la red
 
@@ -195,3 +195,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.6 | 2026-12-25 | C4: transformaciones de TTA, garantías de `μ` y `σ` y comprobación de los miembros de un ensemble (T-018 a T-020, [SPEC-010](specs/010-metodos-de-incertidumbre.md)) |
 | v0.7 | 2026-12-26 | C5: qué guarda `calibration`. C6: cobertura por zonas, anchura de los intervalos, cobertura de referencia, `ause` normalizada y resumen por pacientes; `coverage@0.95` pasa a `coverage_95`. C7: `per_patient` en CSV (T-023, [SPEC-011](specs/011-calidad-de-la-incertidumbre.md)) |
 | v0.8 | 2026-12-26 | C5: margen `sigma_offset`, nivel con el que se ajusta `s`, corrección del cuantil por número de pacientes, entradas que `fit` rechaza y región válida en `transform` (T-024, [SPEC-012](specs/012-recalibracion.md)) |
+| v0.9 | 2026-12-27 | C1: `load_sample` puede omitir la dosis con `include_dose=False` (T-011, [SPEC-014](specs/014-analisis-exploratorio.md)) |

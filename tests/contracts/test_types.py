@@ -1,5 +1,6 @@
 """C1 y C3: qué se acepta, qué se rechaza y que lo guardado se lee igual."""
 
+import zipfile
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 
@@ -112,6 +113,23 @@ def test_saved_sample_is_read_back_unchanged(tmp_path, make_sample, changes):
         assert loaded.dose_gy is None
     else:
         np.testing.assert_array_equal(loaded.dose_gy, sample.dose_gy)
+
+
+def test_a_sample_can_be_read_without_touching_its_dose(sample, tmp_path):
+    """Con la dosis dañada en el archivo, solo se puede leer si de verdad no se toca (P7)."""
+    path, damaged = tmp_path / "pt_0.npz", tmp_path / "damaged.npz"
+    save_sample(sample, path)
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(damaged, "w") as target:
+        for name in source.namelist():
+            target.writestr(name, b"rota" if name == "dose_gy.npy" else source.read(name))
+
+    loaded = load_sample(damaged, include_dose=False)
+
+    assert loaded.dose_gy is None
+    np.testing.assert_array_equal(loaded.ct, sample.ct)
+    assert loaded.structures.keys() == sample.structures.keys()
+    with pytest.raises(ValueError):
+        load_sample(damaged)
 
 
 @pytest.mark.parametrize(
