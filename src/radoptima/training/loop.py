@@ -29,6 +29,7 @@ class TrainingSettings:
     epochs: int
     batch_size: int
     lr: float
+    weight_decay: float
     mixed_precision: bool
     validate_every: int
     workers: int
@@ -69,7 +70,9 @@ def fit(
     order = EpochOrder(len(patients), settings.seed, settings.bootstrap)
     loader = build_loader(patients, order, settings.batch_size, settings.workers, on_gpu)
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=settings.lr)
+    optimizer = torch.optim.Adam(
+        model.parameters(), lr=settings.lr, weight_decay=settings.weight_decay
+    )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=settings.epochs)
     scaler = torch.amp.GradScaler(device.type, enabled=settings.mixed_precision and on_gpu)
     stateful = {"optimizer": optimizer, "scheduler": scheduler, "scaler": scaler}

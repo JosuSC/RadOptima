@@ -18,11 +18,14 @@ from radoptima.training import BEST, LAST, TrainingSettings, fit, loop
 from radoptima.training.dataset import EpochOrder, TrainingPatients, build_loader
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "dataset" / "openkbp.yaml"
-AUGMENT = AugmentationSettings(probability=0.5, flip_lr=True, rotation_deg=5, translation_vox=2)
+AUGMENT = AugmentationSettings(
+    probability=0.5, flip_lr=True, flip_si=True, rotation_deg=5, translation_vox=2
+)
 SETTINGS = TrainingSettings(
     epochs=4,
     batch_size=2,
     lr=1e-2,
+    weight_decay=1e-4,
     mixed_precision=True,
     validate_every=1,
     workers=0,
@@ -105,6 +108,16 @@ def test_training_learns_and_reports_every_epoch(train, tmp_path):
     assert reports[0].validation.n_patients == 2
     assert reports[0].peak_memory_gb is None
     assert {file.name for file in (tmp_path / "run").iterdir()} == {BEST, LAST}
+
+
+def test_weight_decay_shrinks_the_weights(train, tmp_path):
+    def size(name):
+        tensors = weights(tmp_path / name / LAST)
+        return sum(value.square().sum().item() for value in tensors.values())
+
+    list(train("free", settings=replace(SETTINGS, weight_decay=0.0)))
+    list(train("decayed", settings=replace(SETTINGS, weight_decay=0.1)))
+    assert size("decayed") < 0.95 * size("free")
 
 
 def test_resumed_training_is_identical_to_an_uninterrupted_one(train, tmp_path):

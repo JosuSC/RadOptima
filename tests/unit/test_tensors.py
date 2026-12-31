@@ -1,6 +1,6 @@
 """T-010: tensor de entrada y aumento de datos."""
 
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +13,12 @@ from radoptima.data.augmentation import AugmentationSettings, TrainingCase, augm
 from radoptima.data.tensors import TensorSpec, build_input, build_target, restore_dose
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
-ALWAYS = AugmentationSettings(probability=1, flip_lr=True, rotation_deg=20, translation_vox=3)
+ALWAYS = AugmentationSettings(
+    probability=1, flip_lr=True, flip_si=True, rotation_deg=20, translation_vox=3
+)
+OFF = AugmentationSettings(
+    probability=1, flip_lr=False, flip_si=False, rotation_deg=0, translation_vox=0
+)
 
 
 @pytest.fixture
@@ -86,6 +91,29 @@ def test_mirror_swaps_the_parotids(sample, spec):
     np.testing.assert_array_equal(augmentation.mirror_input(mirrored, spec), inputs)
 
 
+def make_random_case():
+    # El paciente sintético es casi simétrico de cabeza a pies: no notaría algunos fallos
+    generator = np.random.default_rng(0)
+    inputs = generator.random((9, 6, 6, 6), dtype=np.float32)
+    target = generator.random((1, 6, 6, 6), dtype=np.float32)
+    return TrainingCase(inputs, target, generator.random((1, 6, 6, 6)) > 0.5)
+
+
+def test_superior_inferior_flip_reverses_the_slices_and_keeps_the_channels(spec):
+    case = make_random_case()
+    flipped = augment(case, spec, replace(OFF, flip_si=True), np.random.default_rng(0))
+    for volume, original in zip(flipped, case, strict=True):
+        np.testing.assert_array_equal(volume, original[..., ::-1])
+
+
+def test_each_flip_is_drawn_on_its_own(spec):
+    case = make_random_case()
+    settings = replace(OFF, probability=0.5, flip_lr=True, flip_si=True)
+    results = [augment(case, spec, settings, np.random.default_rng(s)).target for s in range(40)]
+    for axes in ((), (-2,), (-1,), (-2, -1)):
+        assert any(np.array_equal(target, np.flip(case.target, axes)) for target in results)
+
+
 @pytest.mark.parametrize("angle", [-33, 5, 90])
 def test_rotation_matches_scipy(angle):
     volume = np.random.default_rng(0).random((15, 15, 4)).astype(np.float32)
@@ -130,9 +158,7 @@ def test_input_dose_and_region_move_together(make_sample, spec, seed):
 
 
 def test_translation_never_cuts_the_valid_region(sample, spec):
-    settings = AugmentationSettings(
-        probability=1, flip_lr=False, rotation_deg=0, translation_vox=16
-    )
+    settings = replace(OFF, translation_vox=16)
     case = make_case(sample, spec)
     sizes = {
         augment(case, spec, settings, np.random.default_rng(seed)).mask.sum() for seed in range(50)
@@ -151,8 +177,7 @@ def test_same_generator_gives_the_same_case(sample, spec):
 
 def test_transformations_can_be_turned_off(sample, spec):
     case = make_case(sample, spec)
-    off = AugmentationSettings(probability=1, flip_lr=False, rotation_deg=0, translation_vox=0)
-    never = AugmentationSettings(probability=0, flip_lr=True, rotation_deg=9, translation_vox=9)
-    for settings in (off, never):
+    never = replace(ALWAYS, probability=0)
+    for settings in (OFF, never):
         same = augment(case, spec, settings, np.random.default_rng(0))
         assert all(np.array_equal(a, b) for a, b in zip(case, same, strict=True))
