@@ -5,7 +5,7 @@
 | Estado | `en revisión` |
 | Autor(es) | Ronald + Claude |
 | Fecha | 2026-12-25 |
-| Tareas | T-010; volteo cabeza–pies, T-016 |
+| Tareas | T-010 |
 | Contratos afectados | C2: se implementa sin cambios |
 
 ## 1. Contexto y motivación
@@ -24,8 +24,7 @@ La red no ve pacientes, sino el tensor de C2. El entrenamiento, los tres método
 
 | Transformación | Qué hace | Valor inicial |
 |---|---|---|
-| Volteo izquierda–derecha (`flip_lr`) | Invierte izquierda y derecha, e intercambia las parótidas | Sí |
-| Volteo cabeza–pies (`flip_si`) | Invierte el orden de los cortes. No intercambia ningún órgano | No: se prueba en T-016 |
+| Volteo | Invierte izquierda y derecha, e intercambia las parótidas | Sí |
 | Giro | Un ángulo al azar en el plano axial, alrededor del centro | Hasta 5° en cada sentido |
 | Traslación | Un número entero de vóxeles al azar en cada eje, sin sacar del volumen la región válida | Hasta 5 vóxeles |
 
@@ -46,14 +45,12 @@ Ninguno nuevo.
 - [x] CA-3: al voltear, cada parótida aparece en el canal de la otra; voltear dos veces no cambia nada.
 - [x] CA-4: la entrada, la dosis y la región válida siguen alineadas tras cualquier transformación, y las máscaras siguen siendo 0 o 1.
 - [x] CA-5: el giro coincide con el de SciPy, y la traslación nunca saca del volumen la región válida.
-- [x] CA-6: el volteo cabeza–pies invierte los cortes de la entrada, la dosis y la región válida sin cambiar ningún canal, y desactivado no altera el resto del aumento.
 
 ## 6. Plan técnico
 
 - Solo NumPy. El giro es el mismo en todos los cortes, así que se calcula una vez de qué vóxel viene cada uno y se aplica a todos los canales de golpe. SciPy lo haría volumen a volumen, mucho más despacio.
 - La TC y la dosis se interpolan de forma lineal; las máscaras y el mapa de PTV toman el vóxel más cercano, para no inventar prescripciones intermedias.
-- **Volteo cabeza–pies.** El paciente volteado no es anatómicamente posible, pero su dosis sigue siendo coherente: los haces están en el plano axial, que no cambia. Lo usó C3D, el ganador de OpenKBP (Liu *et al.*, 2021).
-- **Descartado: girar múltiplos de 40°.** Con 9 haces equiespaciados, esos giros dejarían los haces en su sitio, y C3D los usa. Pero ese patrón no aparece en la dosis de 169 pacientes, y una red ya entrenada no acierta más con esos ángulos que con los vecinos (14 pacientes de validación girados), así que no hay base para usarlo por defecto.
+- **Descartado: girar múltiplos de 40°.** Con 9 haces equiespaciados, esos giros dejarían los haces en su sitio. Pero al buscar ese patrón en la dosis de 169 pacientes no aparece, así que no hay base para usarlo por defecto.
 
 ## 7. Tareas
 
@@ -66,7 +63,6 @@ Ninguno nuevo.
 | Riesgo | Mitigación |
 |---|---|
 | El giro cambia la dirección de los haces respecto al paciente, y la dosis girada no es exactamente la que daría un plan | Ángulos pequeños; en validación se compara entrenar con y sin giro (T-016) |
-| El volteo cabeza–pies enseña a la red una anatomía que no existe | Está desactivado por defecto y se compara en validación (T-016) |
 | El aumento frena el entrenamiento | Se mide con pacientes reales y se reparte entre procesos (T-015) |
 
 ## 9. Verificación
@@ -75,4 +71,4 @@ Tests con el paciente sintético y una comprobación de tiempo con pacientes rea
 
 ## 10. Referencias
 
-[C2](../03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red); guía, §2.2 y §3.2. Liu *et al.*, «A cascade 3D U-Net for dose prediction in radiotherapy», *Medical Physics* 48(9), 2021 ([DOI](https://doi.org/10.1002/mp.15034)).
+[C2](../03-contratos.md#c2-tensor-de-entrada-y-salida-de-la-red); guía, §2.2 y §3.2.

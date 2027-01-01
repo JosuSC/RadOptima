@@ -5,7 +5,7 @@
 | Estado | `en revisión` |
 | Autor(es) | Ronald + Claude |
 | Fecha | 2026-12-25 |
-| Tareas | T-015; `weight_decay`, T-016 |
+| Tareas | T-015 |
 | Contratos afectados | C7: `RunTracker` puede continuar una ejecución |
 
 ## 1. Contexto y motivación
@@ -49,12 +49,11 @@ C7: `RunTracker` añade `run_id` y `resume_run(run_id, tags)`.
 - [x] CA-4: entrenar con un paciente que no es de entrenamiento, o validar con uno que no es de validación, da un error.
 - [x] CA-5: el comando deja la ejecución completa en MLflow, y si se corta con Ctrl-C se puede continuar.
 - [x] CA-6: con datos reales, la pérdida baja y el *dose score* de validación mejora.
-- [x] CA-7: `train.weight_decay` reduce el tamaño de los pesos, y con 0 el entrenamiento es el mismo que sin él.
 
 ## 6. Plan técnico
 
 - **Pérdida:** L1 media en la región válida de cada paciente, y después la media entre pacientes. Es el *dose score* sin pasar a Gy: se entrena lo mismo que se mide.
-- **Optimizador:** Adam, con la tasa de aprendizaje bajando hasta casi 0 en forma de coseno, un paso por época. `train.weight_decay` añade una penalización L2 a los pesos, para frenar el sobreajuste. Está en 0 hasta que se pruebe en T-016 con el valor de C3D, 1e-4 (Liu *et al.*, 2021).
+- **Optimizador:** Adam, con la tasa de aprendizaje bajando hasta casi 0 en forma de coseno, un paso por época.
 - **Precisión mixta:** `float16` con escalado de gradientes, solo en GPU. `bfloat16` no necesitaría escalado, pero no todas las GPU de Kaggle lo aceleran.
 - **Azar por época:** el orden, el aumento y el dropout salen de la semilla y del número de época. Así no hace falta guardar el estado de los generadores, y el número de procesos que cargan datos no cambia el resultado. Para eso, la carga de datos tiene su propio generador: si usara el global de PyTorch, cambiaría el dropout.
 - `fit` va devolviendo un informe por época y no conoce MLflow: el registro lo hace la CLI.
@@ -93,4 +92,4 @@ Sin precisión mixta, la red actual tarda el doble (0,28 s) y usa 2,7 GB. Una é
 
 ## 10. Referencias
 
-Guía, §3.2 y §7.3; [C7](../03-contratos.md#c7-runrecord-y-runtracker); [protocolo](../05-metodologia.md#protocolo). Liu *et al.*, *Medical Physics* 48(9), 2021 ([DOI](https://doi.org/10.1002/mp.15034)).
+Guía, §3.2 y §7.3; [C7](../03-contratos.md#c7-runrecord-y-runtracker); [protocolo](../05-metodologia.md#protocolo).

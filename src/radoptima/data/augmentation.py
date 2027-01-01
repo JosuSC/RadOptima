@@ -30,7 +30,6 @@ class AugmentationSettings:
 
     probability: float
     flip_lr: bool
-    flip_si: bool
     rotation_deg: float
     translation_vox: int
 
@@ -78,9 +77,6 @@ def augment(
         case = TrainingCase(
             mirror_input(case.inputs, spec), mirror(case.target, spec), mirror(case.mask, spec)
         )
-    if settings.flip_si and generator.random() < settings.probability:
-        # Cabeza-pies: ningún órgano cambia de canal, y los haces siguen en su plano
-        case = TrainingCase(*(np.flip(volume, axis=-1) for volume in case))
     if settings.rotation_deg and generator.random() < settings.probability:
         angle = generator.uniform(-settings.rotation_deg, settings.rotation_deg)
         case = TrainingCase(
