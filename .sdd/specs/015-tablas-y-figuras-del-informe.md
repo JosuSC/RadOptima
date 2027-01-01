@@ -120,7 +120,7 @@ C6, versión v0.10. Solo se añade:
 - Tests con valores calculados a mano, y otros que miran lo que dibuja cada figura.
 - Test del comando completo: predicciones guardadas, `evaluate`, `calibrate` y `report`.
 - Errores introducidos a propósito en el código, para comprobar que los tests los detectan.
-- Revisión visual con datos inventados. **Falta** repetirla con resultados reales, después de T-025.
+- Revisión visual con datos inventados y, el 2026-12-29, con las evaluaciones de validación de la primera línea base (MC Dropout y TTA). **Falta** repetirla con el ensemble y las perturbaciones, después de T-025.
 
 ## 10. Referencias
 

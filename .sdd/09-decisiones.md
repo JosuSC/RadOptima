@@ -174,9 +174,22 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** menos dependencias y un solo formato en el proyecto. Los resultados siguen siendo comparables con el desafío: los volúmenes de los 340 pacientes son idénticos, vóxel a vóxel ([SPEC-005](specs/005-cargador.md)), y las métricas de los 40 pacientes de validación difieren como mucho en 4·10⁻⁶ Gy ([SPEC-008](specs/008-metricas-de-exactitud.md)).
 - **Fecha:** 2026-12-25. **Estado:** aceptada el 2026-12-27.
 
+### ADR-014
+
+**El ensemble tiene cinco redes (resuelve D4)**
+
+- **Contexto:** la guía pide M = 5, y M = 3 si el cómputo no alcanza. Con la configuración elegida en T-016 ([SPEC-016](specs/016-ajuste-de-la-linea-base.md)), una red tarda 2 h 17 min y usa 1,4 GB en el portátil de Ronald.
+- **Decisión:**
+  - M = 5, con las semillas 0 a 4. La semilla 0 es la red elegida en T-016, así que faltan cuatro: unas 9 horas.
+  - Las cinco se entrenan con el commit `969c91c`, 200 épocas y sin giro: lo mismo que la configuración por defecto desde este ADR.
+  - Las entrena Ronald. Kaggle queda de reserva ([ADR-012](#adr-012)).
+- **Alternativas:** M = 3, que ahorra 4 h 35 min. Con tan pocas muestras, un método perfecto solo cubriría el 77 % al prometer el 95 %; con cinco, el 85 % ([SPEC-011](specs/011-calidad-de-la-incertidumbre.md)).
+- **Consecuencias:** si hay retraso, se puede recortar a tres redes sin repetir nada ([orden de recorte](08-tareas.md#si-vamos-con-retraso)).
+- **Fecha:** 2027-01-01. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
-Cada una se convierte en un ADR cuando se decide. Faltan D4, que se decide en T-016, y D5, que se decide en T-027: las dos necesitan resultados.
+Cada una se convierte en un ADR cuando se decide. Falta D5, que se decide en T-027 porque necesita resultados.
 
 ### D1
 
@@ -192,11 +205,7 @@ Cada una se convierte en un ADR cuando se decide. Faltan D4, que se decide en T-
 
 ### D4
 
-**Tamaño de los ensembles**
-
-M = 5 (lo que pide la guía) o M = 3 (si el cómputo no alcanza).
-
-**Recomendación:** decidirlo con el tiempo medido de un entrenamiento de la línea base (T-016).
+**Tamaño de los ensembles:** resuelta en [ADR-014](#adr-014).
 
 ### D5
 

@@ -131,7 +131,7 @@ Todo el proyecto gira alrededor de **producir** esa incertidumbre (Fase 3) y **d
 ### 3.2 Entrenamiento
 - **Pérdida:** MAE (L1) entre la dosis predicha y la real, calculada solo sobre los vóxeles válidos (dentro del cuerpo).
 - **Optimizador:** Adam, learning rate inicial ~1e-3 a 1e-4, con reducción progresiva (*cosine* o *step*).
-- **Aumento de datos:** volteo izquierda–derecha (intercambiando las máscaras de las parótidas izquierda/derecha), pequeñas rotaciones y traslaciones.
+- **Aumento de datos:** volteo izquierda–derecha (intercambiando las máscaras de las parótidas izquierda/derecha), pequeñas rotaciones y traslaciones. *En nuestros datos, las rotaciones empeoraron la red y se quitaron ([SPEC-016](.sdd/specs/016-ajuste-de-la-linea-base.md)).*
 - **Batch:** 1–2 volúmenes por la memoria de GPU; usar **precisión mixta**.
 - **Selección del modelo:** guardar el checkpoint con mejor *dose score* en validación.
 - **Reproducibilidad:** fijar semillas y registrar todos los hiperparámetros.

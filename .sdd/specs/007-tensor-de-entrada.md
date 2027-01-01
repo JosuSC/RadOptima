@@ -22,17 +22,17 @@ La red no ve pacientes, sino el tensor de C2. El entrenamiento, los tres método
 
 **Aumento** (`radoptima.data.augmentation`), solo para entrenar:
 
-| Transformación | Qué hace | Valor inicial |
+| Transformación | Qué hace | Valor |
 |---|---|---|
 | Volteo | Invierte izquierda y derecha, e intercambia las parótidas | Sí |
-| Giro | Un ángulo al azar en el plano axial, alrededor del centro | Hasta 5° en cada sentido |
+| Giro | Un ángulo al azar en el plano axial, alrededor del centro | No: empeora la red ([SPEC-016](016-ajuste-de-la-linea-base.md)) |
 | Traslación | Un número entero de vóxeles al azar en cada eje, sin sacar del volumen la región válida | Hasta 5 vóxeles |
 
 Cada una se aplica con probabilidad 0,5. La entrada, la dosis y la región válida se transforman a la vez. Con el mismo generador, el resultado se repite.
 
 ## 3. Fuera de alcance
 
-Deshacer las transformaciones en TTA (T-019), que reutiliza estas funciones, y elegir los valores finales, que se hace en validación (T-016).
+Deshacer las transformaciones en TTA (T-019), que reutiliza estas funciones, y elegir los valores finales, que se hizo en validación (T-016, [SPEC-016](016-ajuste-de-la-linea-base.md)).
 
 ## 4. Contratos afectados
 
@@ -62,7 +62,7 @@ Ninguno nuevo.
 
 | Riesgo | Mitigación |
 |---|---|
-| El giro cambia la dirección de los haces respecto al paciente, y la dosis girada no es exactamente la que daría un plan | Ángulos pequeños; en validación se compara entrenar con y sin giro (T-016) |
+| El giro cambia la dirección de los haces respecto al paciente, y la dosis girada no es exactamente la que daría un plan | En validación se comparó entrenar con y sin giro, y el giro se quitó ([SPEC-016](016-ajuste-de-la-linea-base.md)) |
 | El aumento frena el entrenamiento | Se mide con pacientes reales y se reparte entre procesos (T-015) |
 
 ## 9. Verificación

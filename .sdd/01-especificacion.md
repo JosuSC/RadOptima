@@ -100,7 +100,7 @@ Falta fijar, antes de mirar el test, qué se considera «cercana a la nominal»,
 | ID | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
 | R-01 | La U-Net 3D sobre 128³ no cabe en la memoria de la GPU | Alto | Lotes de 1 o 2, precisión mixta, menos canales base y *gradient checkpointing* (guía, §7.3) |
-| R-02 | Los ensembles multiplican el costo: 5 redes son 5 entrenamientos | Alto | Medir primero el tiempo de la línea base y decidir M = 3 o 5 ([D4](09-decisiones.md#d4)); repartir los miembros en Kaggle si hace falta |
+| R-02 | Los ensembles multiplican el costo: 5 redes son 5 entrenamientos | Alto | Medido: una red tarda 2 h 17 min, así que se entrenan 5 ([ADR-014](09-decisiones.md#adr-014)); si hace falta, se reparten en Kaggle |
 | R-03 | Un entrenamiento se corta: límite de sesión en la nube, o suspensión y calor en un portátil | Medio | Checkpoints frecuentes y copiados fuera del portátil, entrenamiento reanudable y predicciones guardadas por paciente |
 | R-04 | MC Dropout suele subestimar la incertidumbre: `σ` no está calibrada por defecto | Medio | Medir la calibración y recalibrar con escalado de `σ` o predicción conformal, siempre en validación |
 | R-05 | La tasa de dropout cambia a la vez la exactitud y la incertidumbre | Medio | Elegirla en validación mirando las dos cosas |

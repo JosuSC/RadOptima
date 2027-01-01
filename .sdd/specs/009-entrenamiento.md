@@ -15,8 +15,8 @@ Entrenar cuesta horas en un portátil que se puede suspender, calentar o apagar 
 ## 2. Comportamiento esperado
 
 ```bash
-uv run radoptima train train.epochs=100 seed=0    # empieza un entrenamiento
-uv run radoptima train --resume <run_id>          # continúa uno cortado
+uv run radoptima train seed=0              # empieza un entrenamiento
+uv run radoptima train --resume <run_id>   # continúa uno cortado
 ```
 
 - En cada época recorre los pacientes de entrenamiento, evalúa en validación con las métricas oficiales y escribe una línea con la pérdida, el *dose score*, el tiempo y la memoria de GPU.
@@ -35,7 +35,7 @@ uv run radoptima train --resume <run_id>          # continúa uno cortado
 
 ## 3. Fuera de alcance
 
-Elegir los hiperparámetros y el número de épocas (T-016), y predecir con los modelos entrenados (T-018 a T-020 y T-025).
+Elegir los hiperparámetros y el número de épocas (T-016, [SPEC-016](016-ajuste-de-la-linea-base.md)), y predecir con los modelos entrenados (T-018 a T-020 y T-025).
 
 ## 4. Contratos afectados
 
