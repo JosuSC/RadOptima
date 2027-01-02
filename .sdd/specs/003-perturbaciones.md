@@ -62,7 +62,7 @@ Ninguno.
 | Riesgo | Mitigación |
 |---|---|
 | Con el PTV desplazado, la dosis de referencia ya no corresponde a la entrada | Se mide cómo cambia `σ`, no el error frente a la referencia, y se declara en el informe |
-| Los niveles elegidos no son realistas | Son valores iniciales; se revisan en validación (T-025) |
+| Los niveles elegidos no son realistas | Revisados en validación: la `σ` crece de forma gradual, así que se mantienen ([SPEC-017](017-criterios-de-la-evaluacion-final.md)) |
 | Algunos pacientes tienen menos de 3 órganos y no llegan al nivel máximo de `drop_oars`: 3 en entrenamiento, ninguno en validación (mínimo 4) y 2 en test | La curva se calcula con los mismos pacientes en todos los niveles: los que no llegan al máximo quedan fuera de esa curva, y se dice cuántos son |
 | Al desplazar mucho el PTV, una parte sale de la región válida y se mide su recorte, no su posición | El máximo es 20 mm. En 25 pacientes reales se pierde de media el 9 % del PTV con 20 mm, y el 16 % (hasta el 40 %) con 30 mm |
 

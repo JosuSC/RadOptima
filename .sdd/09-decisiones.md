@@ -187,9 +187,34 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** si hay retraso, se puede recortar a tres redes sin repetir nada ([orden de recorte](08-tareas.md#si-vamos-con-retraso)).
 - **Fecha:** 2027-01-01. **Estado:** aceptada.
 
+### ADR-015
+
+**Criterios de la evaluación final (resuelve D5)**
+
+- **Contexto:** CA-05 y CA-06 hablan de una cobertura «cercana a la nominal», de un «caso con error alto» y de una puntuación por paciente sin definirlos. Hay que fijarlos antes de mirar el test. El análisis de la validación está en [SPEC-017](specs/017-criterios-de-la-evaluacion-final.md).
+- **Decisión:**
+  - **Método principal:** el ensemble de cinco redes, recalibrado con `conformal`. Con él se comprueba CA-05.
+  - **Cercana a la nominal:** la cobertura media por paciente del intervalo del 95 % está entre el 93 y el 99 % en el cuerpo, y es al menos del 90 % en los PTV y en los órganos.
+  - **Error alto:** el 20 % de pacientes con peor *dose score*, calculado con la `μ` del propio método.
+  - **Puntuación por paciente:** la `σ` media en la región válida (`body`).
+  - **AUROC mayor que 0,5:** el extremo inferior de su intervalo de confianza del 95 % supera 0,5.
+  - **`μ` no peor:** ni el *dose score* ni el *DVH score* empeoran con p < 0,05 (Wilcoxon con Holm) frente a la línea base.
+  - **CA-06:** el Spearman medio entre `σ` y el nivel tiene su intervalo de confianza del 95 % por encima de 0 en las tres perturbaciones.
+  - Todo lo demás se informa, pero no decide.
+- **Alternativas:**
+  - **Puntuación en los PTV y órganos:** reacciona más a un PTV desplazado, pero ordena peor a los pacientes (Spearman de 0,57 frente a 0,89 con el ensemble).
+  - **El 10 o el 30 % peor:** con el 10 % quedan 4 pacientes en validación; con el 30 % el ensemble sale mejor, y cambiar por eso sería elegir el criterio que favorece.
+  - **Recalibrar con `scaling`:** da intervalos un 21 % más estrechos y acierta al 95 %, pero promete un 50 % y cubre un 66 %.
+  - **MC Dropout o TTA como principal:** cuestan un solo entrenamiento y empatan en AUROC, pero predicen peor la dosis y su `σ` se queda más corta.
+- **Consecuencias:**
+  - Con `conformal`, lo esperado en el test es un 97 %, no un 95 %: no es un fallo.
+  - La dosis media predicha detecta el 20 % peor igual de bien que la `σ` (AUROC de 0,84 en validación). El informe tiene que decirlo y comparar las dos, también en el test.
+  - Los modelos, las muestras y la configuración quedan congelados. Si algo falla en el test, se informa; no se vuelve a ajustar.
+- **Fecha:** 2027-01-02. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
-Cada una se convierte en un ADR cuando se decide. Falta D5, que se decide en T-027 porque necesita resultados.
+Todas están resueltas; de D6 solo falta confirmar un detalle. Si surge otra, se anota aquí y se convierte en un ADR al decidirse.
 
 ### D1
 
@@ -209,14 +234,7 @@ Cada una se convierte en un ADR cuando se decide. Falta D5, que se decide en T-0
 
 ### D5
 
-**Umbrales de éxito y definiciones de la evaluación**
-
-Antes de mirar el test hay que fijar:
-- qué cobertura se considera «cercana a la nominal» (CA-05);
-- cómo se define un paciente con error alto (por ejemplo, el 20 % con peor *dose score*);
-- qué puntuación de incertidumbre por paciente se usa (por ejemplo, la `σ` media en el cuerpo o en los PTV y OAR).
-
-**Recomendación:** fijarlo con los resultados de validación (T-027), y registrarlo como ADR antes de T-029.
+**Umbrales de éxito y definiciones de la evaluación:** resuelta en [ADR-015](#adr-015).
 
 ### D6
 

@@ -93,7 +93,7 @@ Un resultado negativo bien medido, por ejemplo una incertidumbre mal calibrada q
 - **CA-05:** el mejor método, recalibrado en validación, logra en test una cobertura del intervalo del 95 % cercana a la nominal y un AUROC de detección significativamente mayor que 0,5, sin que su `μ` sea significativamente peor que la línea base.
 - **CA-06:** el eje de detección de casos queda completo: además del AUROC de CA-02, la `σ` media crece con la intensidad de cada perturbación en las pruebas fuera de distribución.
 
-Falta fijar, antes de mirar el test, qué se considera «cercana a la nominal», cómo se define un «caso con error alto» y qué puntuación por paciente se usa ([D5](09-decisiones.md#d5)).
+Qué se considera «cercana a la nominal», qué es un caso con error alto, qué puntuación por paciente se usa y cuál es el método principal está fijado en [ADR-015](09-decisiones.md#adr-015), antes de mirar el test.
 
 ## 7. Riesgos
 

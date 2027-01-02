@@ -56,7 +56,7 @@ Lee las predicciones guardadas, sin ejecutar la red (RF-06). En `results/metrics
 
 ## 3. Fuera de alcance
 
-- Recalibrar (T-024), elegir la puntuación y los umbrales definitivos ([D5](../09-decisiones.md#d5), T-027) y dibujar las figuras (T-028).
+- Recalibrar (T-024), elegir la puntuación y los umbrales definitivos (T-027, [SPEC-017](017-criterios-de-la-evaluacion-final.md)) y dibujar las figuras (T-028).
 - Comprobar si `σ` aporta algo que no se sepa ya mirando la dosis predicha: podría ser alta solo donde la dosis es alta. Se propone para T-027, repitiendo Spearman con `μ` en lugar de `σ`.
 
 ## 4. Contratos afectados
@@ -93,7 +93,7 @@ Además se precisan tres detalles:
 ## 6. Plan técnico
 
 - Módulo `radoptima.evaluation.uncertainty_quality`, con funciones puras de NumPy y SciPy. `PatientUncertainty` y `RejectionCurve` viven en `contracts`.
-- Los niveles (50, 80, 90 y 95 %) y la fracción de pacientes con error alto (20 %) van en `configs/evaluate/default.yaml`. Son valores provisionales hasta D5.
+- Los niveles (50, 80, 90 y 95 %) y la fracción de pacientes con error alto (20 %) van en `configs/evaluate/default.yaml`. Quedaron fijados en [ADR-015](../09-decisiones.md#adr-015).
 - **AUROC por rangos.** Da lo mismo que scikit-learn, que se usa en los tests para comprobarlo. Con scikit-learn, el resumen de 40 pacientes tardaba 51 s, y 39 eran del AUROC; por rangos tarda 15 s.
 - **El comando mide todo antes de abrir la ejecución:** si un paciente falla, no queda ningún resultado a medias.
 

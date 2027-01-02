@@ -3,7 +3,7 @@
 Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tarea es también su posición: ninguna depende de otra con un número mayor.
 
 - **Meta interna:** 17 de enero de 2027. **Entrega de referencia:** 25 de enero ([ADR-011](../.sdd/09-decisiones.md#adr-011)). Las fechas de cada fase son orientativas.
-- **Lo más urgente:** generar las predicciones de validación (T-025), porque el análisis (T-027) depende de ellas.
+- **Lo más urgente:** la ejecución final sobre el test (T-029), porque los resultados del informe (T-030) dependen de ella.
 
 ## Cómo usar esta lista
 
@@ -59,14 +59,14 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-022 | Programar las perturbaciones para las pruebas fuera de distribución: ruido en la TC, borrar órganos y desplazar los PTV | T-007 | Ronald | [SPEC-003](../.sdd/specs/003-perturbaciones.md), guía §4.2.3 |
 | hecha | T-023 | Métricas de calidad de la incertidumbre: Spearman, cobertura, curvas de rechazo y AUROC, y el comando `radoptima evaluate` | T-006, T-007 | Josué | [SPEC-011](../.sdd/specs/011-calidad-de-la-incertidumbre.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.2 |
 | hecha | T-024 | Programar la recalibración: escalado de `σ` y predicción conformal, y el comando `radoptima calibrate` | T-023 | Josué | [SPEC-012](../.sdd/specs/012-recalibracion.md), [C5](../.sdd/03-contratos.md#c5-recalibrator), guía §4.2.1 |
-| en curso | T-025 | 🖥️ Generar y compartir las predicciones de validación con los tres métodos, también con perturbaciones. Las de MC Dropout y TTA se pueden adelantar sin esperar al ensemble (T-021) | T-016, T-018, T-019, T-020, T-021, T-022 | **Ronald** | Guía §4.1.4 |
+| en curso | T-025 | 🖥️ Generar y compartir las predicciones de validación con los tres métodos, también con perturbaciones. Generadas el 2027-01-02; falta compartirlas | T-016, T-018, T-019, T-020, T-021, T-022 | **Ronald** | Guía §4.1.4 |
 
 ## Fase 4: evaluación (8 al 13 de enero)
 
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
 | hecha | T-026 | Programar el análisis estadístico: Wilcoxon, Holm, tamaño del efecto e intervalos por *bootstrap* | T-004 | Ronald | [SPEC-004](../.sdd/specs/004-estadistica.md), [protocolo](../.sdd/05-metodologia.md#protocolo) |
-| pendiente | T-027 | Analizar la validación: recalibrar, detectar los casos con error alto, fijar los umbrales ([D5](../.sdd/09-decisiones.md#d5)) y **congelar** modelos y configuración | T-024, T-025 | Por asignar | Guía §4.2.1 y §4.2.3 |
+| hecha | T-027 | Analizar la validación: recalibrar, detectar los casos con error alto, fijar los umbrales ([ADR-015](../.sdd/09-decisiones.md#adr-015)) y **congelar** modelos y configuración | T-024, T-025 | Ronald | [SPEC-017](../.sdd/specs/017-criterios-de-la-evaluacion-final.md), guía §4.2.1 y §4.2.3 |
 | hecha | T-028 | Programar las tablas y figuras del informe, incluido el costo de cada método, y el comando `radoptima report` | T-012, T-023 | Josué | [SPEC-015](../.sdd/specs/015-tablas-y-figuras-del-informe.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.3 a §5.5 |
 | pendiente | T-029 | 🖥️ Ejecución final sobre los pacientes de test, **una sola vez** | T-026, T-027 | **Ronald** | [Protocolo](../.sdd/05-metodologia.md#protocolo) |
 

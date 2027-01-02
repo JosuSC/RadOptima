@@ -59,7 +59,7 @@ uv run radoptima report 'report.trackers=[mlruns,otra]'  # costos registrados en
 ## 3. Fuera de alcance
 
 - **Bandas en las curvas DVH** (T-034, aplazada). Las predicciones guardan `μ` y `σ` de cada vóxel, y con eso no se puede saber cuánto varía una curva: depende de si los errores de los vóxeles vecinos van juntos. En una simulación con `pt_201` y `σ` de 3 Gy por vóxel, la dosis media de la parótida izquierda variaba 0,2 Gy con errores independientes y 2,1 Gy con errores suaves.
-- Elegir la puntuación por paciente y los umbrales ([D5](../09-decisiones.md#d5), T-027). `report.score` y `evaluate.high_error_fraction` son provisionales.
+- Elegir la puntuación por paciente y los umbrales: están en [ADR-015](../09-decisiones.md#adr-015) (T-027).
 - Redactar el informe (T-030).
 
 ## 4. Contratos afectados
@@ -120,7 +120,7 @@ C6, versión v0.10. Solo se añade:
 - Tests con valores calculados a mano, y otros que miran lo que dibuja cada figura.
 - Test del comando completo: predicciones guardadas, `evaluate`, `calibrate` y `report`.
 - Errores introducidos a propósito en el código, para comprobar que los tests los detectan.
-- Revisión visual con datos inventados y, el 2026-12-29, con las evaluaciones de validación de la primera línea base (MC Dropout y TTA). **Falta** repetirla con el ensemble y las perturbaciones, después de T-025.
+- Revisión visual con datos inventados y, el 2026-12-29, con las evaluaciones de validación de la primera línea base (MC Dropout y TTA). El 2027-01-02 se repitió con el ensemble y las perturbaciones.
 
 ## 10. Referencias
 
