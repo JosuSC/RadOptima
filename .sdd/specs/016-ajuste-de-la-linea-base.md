@@ -4,8 +4,8 @@
 |---|---|
 | Estado | `implementada` |
 | Autor(es) | Ronald + Claude |
-| Fecha | 2027-01-01 |
-| Tareas | T-016 |
+| Fecha | 2027-01-02 |
+| Tareas | T-016, T-021 |
 | Contratos afectados | Ninguno |
 
 ## 1. Contexto y motivación
@@ -59,9 +59,22 @@ Cinco entrenamientos de 200 épocas, todos con la semilla 0, en una RTX 4060 Lap
 
 Las columnas de la derecha quitan a dos pacientes con una médula anómala ([datos](../04-datos.md#dos-pacientes-con-la-médula-anómala)), que por sí solos mueven la media. Es un análisis añadido después de ver los resultados.
 
-- **Girar empeora la red,** incluso con ángulos pequeños. No se sabe si es porque la dosis girada ya no corresponde a los ángulos de los haces o porque interpolarla la suaviza.
-- **Más canales no ayudan:** la red de 32 no llega a un error menor en entrenamiento y sobreajusta antes.
-- **Las piezas de C3D,** el ganador de OpenKBP, frenan el sobreajuste (2,5 Gy en entrenamiento), pero la red aprende más despacio. C3D entrena con cuatro veces más casos. Con más épocas quizá mejoren; no se ha comprobado, porque cada red costaría unas 9 horas.
+**Cuánto influye la semilla.** La configuración 3 se entrenó después con otras cuatro semillas, para el ensemble (T-021):
+
+| Semilla | *Dose score* (Gy) | *DVH score* (Gy) | `run_id` |
+|---|---|---|---|
+| 0 | 2,756 | 2,052 | `1d9e7aea3a914eedb5793f138c043dac` |
+| 1 | 2,825 | 2,220 | `d2113072875140a4b40ca02abc85bd82` |
+| 2 | 2,794 | 2,244 | `be7bb7e106a44ed1a4f9488fa42d4fcc` |
+| 3 | 2,925 | 2,406 | `2d4cd56dc49c4b848e65a3fca016901c` |
+| 4 | 2,796 | 2,112 | `453d54131a934a5392bfe12a6924c147` |
+| **Media ± desviación** | **2,819 ± 0,064** | **2,207 ± 0,136** | |
+
+La semilla 0 es la mejor de las cinco: la red que se usó en las comparaciones tuvo suerte. Los p-valores de la tabla anterior dicen si dos redes concretas difieren en estos pacientes, no si lo harían dos configuraciones con otras semillas. Con esto:
+
+- **Girar empeora la red,** incluso con ángulos pequeños. Las cinco redes sin giro quedan por debajo de las dos que giran (3,013 y 2,999 Gy). No se sabe si es porque la dosis girada ya no corresponde a los ángulos de los haces o porque interpolarla la suaviza.
+- **No se ve ninguna ventaja en usar más canales.** La red de 32 (2,856 Gy) cae dentro de lo que varía la semilla, así que tampoco está demostrado que sea peor. Se elige la de 16 porque cuesta menos: 2 h 17 min frente a 3 h 51 min por red.
+- **Las piezas de C3D,** el ganador de OpenKBP, no muestran ninguna ventaja con 200 épocas: 2,921 Gy, en el extremo de lo que varía la semilla. Frenan el sobreajuste (2,5 Gy en entrenamiento), pero la red aprende más despacio. C3D entrena con cuatro veces más casos. Con más épocas quizá mejoren; no se ha comprobado, porque cada red costaría unas 9 horas.
 - **La regla de la última prueba** era adoptarla solo si bajaba de 2,756 Gy con p < 0,05. No bajó.
 
 **Alternativas descartadas**
@@ -83,7 +96,8 @@ Las columnas de la derecha quitan a dos pacientes con una médula anómala ([dat
 
 | Riesgo | Mitigación |
 |---|---|
-| Hay una sola semilla por configuración: parte de las diferencias puede ser azar | Las redes del ensemble dan la variabilidad entre semillas de la configuración elegida |
+| Las configuraciones 1, 2, 4 y 5 tienen una sola semilla: parte de las diferencias es azar | Se comparan con la variación de las cinco semillas de la configuración 3, y solo se afirma lo que la supera |
+| La línea base del informe es la semilla 0, la que tuvo más suerte: los métodos que usan una sola red parten con ventaja frente al ensemble | Se declara, y se da también la media de las cinco semillas |
 | Elegir entre cinco configuraciones con los mismos 40 pacientes hace optimista la validación | No se hacen más pruebas, y el resultado que cuenta es el del test (T-029) |
 | La configuración se elige por exactitud y el AUROC baja un poco | Con 40 pacientes, los intervalos de los AUROC se solapan. Se compara de nuevo con el ensemble (T-027) |
 
