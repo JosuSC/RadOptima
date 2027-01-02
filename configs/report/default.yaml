@@ -2,4 +2,4 @@
 split: validation # partición de las evaluaciones; test, solo después de la ejecución final (T-029)
 runs: [] # run_id de las evaluaciones; vacío: todas las de esa partición
 trackers: ["${paths.runs}"] # carpetas mlruns de los ordenadores donde se entrenó y se predijo
-score: body # puntuación de incertidumbre por paciente: body o structures. Provisional hasta D5
+score: body # puntuación de incertidumbre por paciente: body o structures (ADR-015)

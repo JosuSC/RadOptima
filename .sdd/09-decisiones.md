@@ -174,9 +174,47 @@ Cada decisión importante se registra como un ADR (*Architecture Decision Record
 - **Consecuencias:** menos dependencias y un solo formato en el proyecto. Los resultados siguen siendo comparables con el desafío: los volúmenes de los 340 pacientes son idénticos, vóxel a vóxel ([SPEC-005](specs/005-cargador.md)), y las métricas de los 40 pacientes de validación difieren como mucho en 4·10⁻⁶ Gy ([SPEC-008](specs/008-metricas-de-exactitud.md)).
 - **Fecha:** 2026-12-25. **Estado:** aceptada el 2026-12-27.
 
+### ADR-014
+
+**El ensemble tiene cinco redes (resuelve D4)**
+
+- **Contexto:** la guía pide M = 5, y M = 3 si el cómputo no alcanza. Con la configuración elegida en T-016 ([SPEC-016](specs/016-ajuste-de-la-linea-base.md)), una red tarda 2 h 17 min y usa 1,4 GB en el portátil de Ronald.
+- **Decisión:**
+  - M = 5, con las semillas 0 a 4. La semilla 0 es la red elegida en T-016, así que faltan cuatro: unas 9 horas.
+  - Las cinco se entrenan con el commit `969c91c`, 200 épocas y sin giro: lo mismo que la configuración por defecto desde este ADR.
+  - Las entrena Ronald. Kaggle queda de reserva ([ADR-012](#adr-012)).
+- **Alternativas:** M = 3, que ahorra 4 h 35 min. Con tan pocas muestras, un método perfecto solo cubriría el 77 % al prometer el 95 %; con cinco, el 85 % ([SPEC-011](specs/011-calidad-de-la-incertidumbre.md)).
+- **Consecuencias:** si hay retraso, se puede recortar a tres redes sin repetir nada ([orden de recorte](08-tareas.md#si-vamos-con-retraso)).
+- **Fecha:** 2027-01-01. **Estado:** aceptada.
+
+### ADR-015
+
+**Criterios de la evaluación final (resuelve D5)**
+
+- **Contexto:** CA-05 y CA-06 hablan de una cobertura «cercana a la nominal», de un «caso con error alto» y de una puntuación por paciente sin definirlos. Hay que fijarlos antes de mirar el test. El análisis de la validación está en [SPEC-017](specs/017-criterios-de-la-evaluacion-final.md).
+- **Decisión:**
+  - **Método principal:** el ensemble de cinco redes, recalibrado con `conformal`. Con él se comprueba CA-05.
+  - **Cercana a la nominal:** la cobertura media por paciente del intervalo del 95 % está entre el 93 y el 99 % en el cuerpo, y es al menos del 90 % en los PTV y en los órganos.
+  - **Error alto:** el 20 % de pacientes con peor *dose score*, calculado con la `μ` del propio método.
+  - **Puntuación por paciente:** la `σ` media en la región válida (`body`).
+  - **AUROC mayor que 0,5:** el extremo inferior de su intervalo de confianza del 95 % supera 0,5.
+  - **`μ` no peor:** ni el *dose score* ni el *DVH score* empeoran con p < 0,05 (Wilcoxon con Holm) frente a la línea base.
+  - **CA-06:** el Spearman medio entre `σ` y el nivel tiene su intervalo de confianza del 95 % por encima de 0 en las tres perturbaciones.
+  - Todo lo demás se informa, pero no decide.
+- **Alternativas:**
+  - **Puntuación en los PTV y órganos:** reacciona más a un PTV desplazado, pero ordena peor a los pacientes (Spearman de 0,57 frente a 0,89 con el ensemble).
+  - **El 10 o el 30 % peor:** con el 10 % quedan 4 pacientes en validación; con el 30 % el ensemble sale mejor, y cambiar por eso sería elegir el criterio que favorece.
+  - **Recalibrar con `scaling`:** da intervalos un 21 % más estrechos y acierta al 95 %, pero promete un 50 % y cubre un 66 %.
+  - **MC Dropout o TTA como principal:** cuestan un solo entrenamiento y empatan en AUROC, pero predicen peor la dosis y su `σ` se queda más corta.
+- **Consecuencias:**
+  - Con `conformal`, lo esperado en el test es un 97 %, no un 95 %: no es un fallo.
+  - La dosis media predicha detecta el 20 % peor igual de bien que la `σ` (AUROC de 0,84 en validación). El informe tiene que decirlo y comparar las dos, también en el test.
+  - Los modelos, las muestras y la configuración quedan congelados. Si algo falla en el test, se informa; no se vuelve a ajustar.
+- **Fecha:** 2027-01-02. **Estado:** aceptada.
+
 ## Decisiones pendientes
 
-Cada una se convierte en un ADR cuando se decide. Faltan D4, que se decide en T-016, y D5, que se decide en T-027: las dos necesitan resultados.
+Todas están resueltas; de D6 solo falta confirmar un detalle. Si surge otra, se anota aquí y se convierte en un ADR al decidirse.
 
 ### D1
 
@@ -192,22 +230,11 @@ Cada una se convierte en un ADR cuando se decide. Faltan D4, que se decide en T-
 
 ### D4
 
-**Tamaño de los ensembles**
-
-M = 5 (lo que pide la guía) o M = 3 (si el cómputo no alcanza).
-
-**Recomendación:** decidirlo con el tiempo medido de un entrenamiento de la línea base (T-016).
+**Tamaño de los ensembles:** resuelta en [ADR-014](#adr-014).
 
 ### D5
 
-**Umbrales de éxito y definiciones de la evaluación**
-
-Antes de mirar el test hay que fijar:
-- qué cobertura se considera «cercana a la nominal» (CA-05);
-- cómo se define un paciente con error alto (por ejemplo, el 20 % con peor *dose score*);
-- qué puntuación de incertidumbre por paciente se usa (por ejemplo, la `σ` media en el cuerpo o en los PTV y OAR).
-
-**Recomendación:** fijarlo con los resultados de validación (T-027), y registrarlo como ADR antes de T-029.
+**Umbrales de éxito y definiciones de la evaluación:** resuelta en [ADR-015](#adr-015).
 
 ### D6
 

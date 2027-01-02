@@ -3,7 +3,7 @@
 Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tarea es también su posición: ninguna depende de otra con un número mayor.
 
 - **Meta interna:** 17 de enero de 2027. **Entrega de referencia:** 25 de enero ([ADR-011](../.sdd/09-decisiones.md#adr-011)). Las fechas de cada fase son orientativas.
-- **Lo más urgente:** tener la línea base entrenada cuanto antes (T-016), porque todos los resultados dependen de ella.
+- **Lo más urgente:** la ejecución final sobre el test (T-029), porque los resultados del informe (T-030) dependen de ella.
 
 ## Cómo usar esta lista
 
@@ -45,7 +45,7 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-013 | Métricas de exactitud: *dose score*, *DVH score* y error por estructura, comprobadas contra el código oficial | T-006, T-007, T-008 | Ronald | [SPEC-008](../.sdd/specs/008-metricas-de-exactitud.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §3.3 |
 | hecha | T-014 | U-Net 3D con dropout, y guardado y carga de checkpoints | T-006 | Ronald | [SPEC-006](../.sdd/specs/006-unet3d.md), guía §3.1 |
 | hecha | T-015 | Bucle de entrenamiento: pérdida, precisión mixta, reanudación, selección en validación y registro en MLflow | T-010, T-013, T-014 | Ronald | [SPEC-009](../.sdd/specs/009-entrenamiento.md), guía §3.2, [C7](../.sdd/03-contratos.md#c7-runrecord-y-runtracker) |
-| en curso | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decide si el ensemble tiene 3 o 5 redes ([D4](../.sdd/09-decisiones.md#d4)) | T-009, T-015 | **Ronald** (mejor portátil) | Guía §3.4 |
+| hecha | T-016 | 🖥️ **Entrenamiento principal:** entrenar la línea base, ajustarla en validación y medir su tiempo y su memoria. Con esa medida se decidió que el ensemble tiene 5 redes ([ADR-014](../.sdd/09-decisiones.md#adr-014)) | T-009, T-015 | **Ronald** (mejor portátil) | [SPEC-016](../.sdd/specs/016-ajuste-de-la-linea-base.md), guía §3.4 |
 | hecha | T-017 | Cuaderno de Kaggle, para que otros puedan entrenar redes del ensemble desde el navegador | T-009, T-015 | Alex y Josué | [Despliegue](../.sdd/02-arquitectura.md#8-vista-de-despliegue) |
 
 ## Fase 3: incertidumbre (2 al 10 de enero)
@@ -55,18 +55,18 @@ Todo lo que hay que hacer hasta la entrega, **en orden**. El número de cada tar
 | hecha | T-018 | Programar MC Dropout, con solo el dropout activo al predecir, y el comando `radoptima predict` | T-007, T-014 | Ronald | [SPEC-010](../.sdd/specs/010-metodos-de-incertidumbre.md), [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.1 |
 | hecha | T-019 | Programar TTA: volteo, rotaciones y traslaciones pequeñas, deshechas en la salida | T-010, T-014 | Ronald | [SPEC-010](../.sdd/specs/010-metodos-de-incertidumbre.md), [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.3 |
 | hecha | T-020 | Programar la combinación de las redes del ensemble | T-007, T-014 | Ronald | [SPEC-010](../.sdd/specs/010-metodos-de-incertidumbre.md), [C4](../.sdd/03-contratos.md#c4-uncertaintymethod), guía §4.1.2 |
-| pendiente | T-021 | 🖥️ Entrenar las redes del ensemble, todas con el mismo commit y la misma configuración: solo cambia la semilla | T-016; en Kaggle, también T-017 | **Ronald**, y quien entrene en Kaggle | Guía §4.1.2 |
+| hecha | T-021 | 🖥️ Entrenar las redes del ensemble, todas con el mismo commit y la misma configuración: solo cambia la semilla | T-016; en Kaggle, también T-017 | **Ronald** | [ADR-014](../.sdd/09-decisiones.md#adr-014), [SPEC-016](../.sdd/specs/016-ajuste-de-la-linea-base.md), guía §4.1.2 |
 | hecha | T-022 | Programar las perturbaciones para las pruebas fuera de distribución: ruido en la TC, borrar órganos y desplazar los PTV | T-007 | Ronald | [SPEC-003](../.sdd/specs/003-perturbaciones.md), guía §4.2.3 |
 | hecha | T-023 | Métricas de calidad de la incertidumbre: Spearman, cobertura, curvas de rechazo y AUROC, y el comando `radoptima evaluate` | T-006, T-007 | Josué | [SPEC-011](../.sdd/specs/011-calidad-de-la-incertidumbre.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.2 |
 | hecha | T-024 | Programar la recalibración: escalado de `σ` y predicción conformal, y el comando `radoptima calibrate` | T-023 | Josué | [SPEC-012](../.sdd/specs/012-recalibracion.md), [C5](../.sdd/03-contratos.md#c5-recalibrator), guía §4.2.1 |
-| pendiente | T-025 | 🖥️ Generar y compartir las predicciones de validación con los tres métodos, también con perturbaciones. Las de MC Dropout y TTA se pueden adelantar sin esperar al ensemble (T-021) | T-016, T-018, T-019, T-020, T-021, T-022 | **Ronald** | Guía §4.1.4 |
+| en curso | T-025 | 🖥️ Generar y compartir las predicciones de validación con los tres métodos, también con perturbaciones. Generadas el 2027-01-02; falta compartirlas | T-016, T-018, T-019, T-020, T-021, T-022 | **Ronald** | Guía §4.1.4 |
 
 ## Fase 4: evaluación (8 al 13 de enero)
 
 | Estado | ID | Tarea | Espera a | Quién | Más información |
 |---|---|---|---|---|---|
 | hecha | T-026 | Programar el análisis estadístico: Wilcoxon, Holm, tamaño del efecto e intervalos por *bootstrap* | T-004 | Ronald | [SPEC-004](../.sdd/specs/004-estadistica.md), [protocolo](../.sdd/05-metodologia.md#protocolo) |
-| pendiente | T-027 | Analizar la validación: recalibrar, detectar los casos con error alto, fijar los umbrales ([D5](../.sdd/09-decisiones.md#d5)) y **congelar** modelos y configuración | T-024, T-025 | Por asignar | Guía §4.2.1 y §4.2.3 |
+| hecha | T-027 | Analizar la validación: recalibrar, detectar los casos con error alto, fijar los umbrales ([ADR-015](../.sdd/09-decisiones.md#adr-015)) y **congelar** modelos y configuración | T-024, T-025 | Ronald | [SPEC-017](../.sdd/specs/017-criterios-de-la-evaluacion-final.md), guía §4.2.1 y §4.2.3 |
 | hecha | T-028 | Programar las tablas y figuras del informe, incluido el costo de cada método, y el comando `radoptima report` | T-012, T-023 | Josué | [SPEC-015](../.sdd/specs/015-tablas-y-figuras-del-informe.md), [C6](../.sdd/03-contratos.md#c6-métricas), guía §5.3 a §5.5 |
 | pendiente | T-029 | 🖥️ Ejecución final sobre los pacientes de test, **una sola vez** | T-026, T-027 | **Ronald** | [Protocolo](../.sdd/05-metodologia.md#protocolo) |
 

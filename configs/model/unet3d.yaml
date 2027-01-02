@@ -1,4 +1,4 @@
-# U-Net 3D de la línea base (guía, §3.1). Valores iniciales: se ajustan en validación
+# U-Net 3D de la línea base (guía, §3.1). Ajustada en validación: SPEC-016
 name: unet3d
 in_channels: 9
 levels: 4

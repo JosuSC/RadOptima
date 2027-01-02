@@ -41,6 +41,15 @@ No hace falta la matriz de influencia ni ningún motor de dosis: el proyecto no 
 - **Un solo sitio y una sola técnica:** cabeza y cuello con IMRT. La generalización a otros sitios queda fuera de alcance.
 - **El análisis exploratorio** (T-011) cuenta estructuras y volúmenes PTV en los 340 pacientes; la dosis de referencia se describe solo en entrenamiento y validación. Ver [SPEC-014](specs/014-analisis-exploratorio.md).
 
+### Dos pacientes con la médula anómala
+
+En `pt_215` y `pt_216`, los dos de validación, la máscara de `SpinalCord` mide 478 y 543 cm³. En entrenamiento, la mediana es de 26 cm³ y el máximo, de 57. Viene así en los datos originales; no se sabe por qué. En el test no se ha mirado.
+
+- **Engaña a la red.** La primera línea base (T-016) predice una media de 55 y 54 Gy en el PTV70, y la dosis real es de 72. Si solo se borra el canal de la médula, predice 72. Mover al paciente, voltearlo o cambiar la TC no lo arregla.
+- **Mueve las medias de validación.** Son 2 de 40 pacientes, pero en la primera línea base tienen el peor *dose score* (7,4 y 7,0 Gy; el resto, menos de 4,6). Conviene mirar los resultados con ellos y sin ellos ([SPEC-016](specs/016-ajuste-de-la-linea-base.md)).
+- **No se corrigen ni se quitan.** Son casos fuera de distribución naturales, justo lo que la incertidumbre debería marcar (guía, §4.2.3).
+- **La `σ` no siempre los marca.** Con las dos primeras redes, los dos están entre los tres pacientes con más `σ`, con MC Dropout y con TTA. Con la red elegida, que falla menos en ellos, ya no: `pt_216` es el segundo con más error y el 21.º por `σ` con MC Dropout (24.º con TTA); `pt_215`, el quinto por error, 15.º y 2.º. El ensemble de cinco redes sí los marca: son el 2.º y el 3.º por `σ`, aunque ya no están entre los de más error (12.º y 9.º). Es un límite de usar una sola red, y hay que contarlo en el informe.
+
 ### Resultados T-011
 
 Ejecución local de `uv run radoptima analyze` con la configuración predeterminada (`configs/config.yaml` y `configs/dataset/openkbp.yaml`) y los 340 pacientes preparados (200 train, 40 validation, 100 test), el 2026-12-27. El análisis es determinista y no usa semilla; la dosis del test no se leyó. Los volúmenes son medianas en cm³ y usan el tamaño de vóxel de cada paciente.

@@ -1,6 +1,6 @@
 # Contratos entre módulos
 
-> **Versión v0.10 (borrador), 2026-12-27.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
+> **Versión v0.11 (borrador), 2027-01-02.** Los identificadores van en inglés y las descripciones en español ([ADR-003](09-decisiones.md#adr-003)).
 
 Un contrato define **qué** intercambian dos módulos, no **cómo** se implementa. Los tests de los contratos están en `tests/contracts/`, y cada implementación nueva añade los suyos.
 
@@ -156,7 +156,7 @@ Las calcula una implementación propia comprobada contra el código oficial de O
 - **Cobertura de referencia:** `reference_coverage` da la de un método perfecto con N muestras. Con pocas queda por debajo de la nominal: el 77 % con N = 3 al 95 %.
 - Los resultados de un paciente son un `PatientUncertainty`, con su `RejectionCurve` y su `ReliabilityCurve`, en `contracts`.
 - **En disco:** `evaluate` deja en `results/metrics/<run_id>/` `per_patient.csv` y, si hay incertidumbre y la entrada no está perturbada, `rejection.csv` y `reliability.csv`. Con esas tablas se rehacen los agregados sin leer los volúmenes; las usa el informe ([SPEC-015](specs/015-tablas-y-figuras-del-informe.md)).
-- La **puntuación de incertidumbre por paciente** (por ejemplo, la `σ` media dentro del cuerpo o dentro de los PTV y OAR) y la definición de **paciente con error alto** (por ejemplo, el 20 % con peor `dose_score`) se fijan en validación, antes de mirar el test ([D5](09-decisiones.md#d5)).
+- La **puntuación de incertidumbre por paciente** es la `σ` media en la región válida (`body`), y un **paciente con error alto**, uno del 20 % con peor `dose_score`. Se fijaron en validación, antes de mirar el test ([ADR-015](09-decisiones.md#adr-015)). La `σ` media en los PTV y OAR (`structures`) se informa junto a las perturbaciones.
 - Las pruebas estadísticas están en la [metodología](05-metodologia.md#protocolo).
 
 ## C7 `RunRecord` y `RunTracker`
@@ -199,3 +199,4 @@ Un registro por ejecución, materializado como una ejecución de MLflow en `mlru
 | v0.8 | 2026-12-26 | C5: margen `sigma_offset`, nivel con el que se ajusta `s`, corrección del cuantil por número de pacientes, entradas que `fit` rechaza y región válida en `transform` (T-024, [SPEC-012](specs/012-recalibracion.md)) |
 | v0.9 | 2026-12-27 | C1: `load_sample` puede omitir la dosis con `include_dose=False` (T-011, [SPEC-014](specs/014-analisis-exploratorio.md)) |
 | v0.10 | 2026-12-27 | C6: curva del error por grupos de `σ`, y tablas que deja `evaluate`, con la columna `n_samples` (T-028, [SPEC-015](specs/015-tablas-y-figuras-del-informe.md)) |
+| v0.11 | 2027-01-02 | C6: la puntuación por paciente y la definición de error alto dejan de ser provisionales (T-027, [ADR-015](09-decisiones.md#adr-015)) |

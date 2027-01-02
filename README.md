@@ -64,13 +64,13 @@ uv run python -c "import torch; print(torch.cuda.is_available())"
 ```
 
 ```bash
-uv run radoptima train train.epochs=100 seed=0   # empieza un entrenamiento
-uv run radoptima train --resume <run_id>         # continúa uno cortado
+uv run radoptima train seed=0              # empieza un entrenamiento
+uv run radoptima train --resume <run_id>   # continúa uno cortado
 ```
 
-Cada entrenamiento guarda su mejor modelo en `checkpoints/<run_id>/best.pt`.
+Cada entrenamiento guarda su mejor modelo en `checkpoints/<run_id>/best.pt`. La configuración por defecto es la elegida en validación ([SPEC-016](.sdd/specs/016-ajuste-de-la-linea-base.md)): en una RTX 4060 Laptop tarda unas 2 h 20 min.
 
-El entrenamiento principal lo hace Ronald en su portátil, y las redes del ensemble se pueden repartir en Kaggle ([ADR-012](.sdd/09-decisiones.md#adr-012)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.
+El entrenamiento principal y las cinco redes del ensemble los hace Ronald en su portátil; Kaggle queda de reserva ([ADR-012](.sdd/09-decisiones.md#adr-012), [ADR-014](.sdd/09-decisiones.md#adr-014)). El resto del equipo no necesita GPU: los demás módulos se programan y se prueban en CPU, y la evaluación usa las predicciones guardadas.
 
 ## Predecir con incertidumbre
 
